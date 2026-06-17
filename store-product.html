@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Details</title>
+    <script src="store-theme-loader.js"></script>
+    <style>
+        /* Base Styles using Variables */
+        :root {
+            /* Defaults (will be overridden) */
+            --theme-primary: #000;
+            --theme-bg: #fff;
+            --theme-card: #fff;
+            --theme-text: #000;
+            --theme-text-muted: #666;
+            --theme-font-heading: sans-serif;
+            --theme-font-body: sans-serif;
+            --theme-radius: 0;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--theme-bg);
+            color: var(--theme-text);
+            font-family: var(--theme-font-body);
+            line-height: 1.6;
+            transition: background 0.3s, color 0.3s;
+        }
+
+        h1,
+        h2,
+        h3,
+        h4 {
+            font-family: var(--theme-font-heading);
+        }
+
+        a {
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 1.5rem;
+        }
+
+        /* Nav */
+        .store-nav {
+            padding: 1.5rem 0;
+            border-bottom: 1px solid rgba(128, 128, 128, 0.1);
+            margin-bottom: 3rem;
+        }
+
+        .nav-inner {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .brand {
+            font-size: 1.75rem;
+            font-weight: 700;
+        }
+
+        /* Product Layout */
+        .product-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4rem;
+            margin-bottom: 5rem;
+        }
+
+        @media(max-width: 768px) {
+            .product-layout {
+                grid-template-columns: 1fr;
+                gap: 2rem;
+            }
+        }
+
+        .product-gallery {
+            border-radius: var(--theme-radius);
+            overflow: hidden;
+            background: #f1f5f9;
+        }
+
+        .product-gallery img {
+            width: 100%;
+            display: block;
+            object-fit: cover;
+        }
+
+        .product-info h1 {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            line-height: 1.2;
+        }
+
+        .price {
+            font-size: 1.5rem;
+            color: var(--theme-primary);
+            font-weight: 700;
+            margin-bottom: 2rem;
+            display: block;
+        }
+
+        .description {
+            color: var(--theme-text-muted);
+            margin-bottom: 2rem;
+        }
+
+        .variants {
+            margin-bottom: 2rem;
+        }
+
+        .variant-label {
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+            display: block;
+        }
+
+        .size-selector {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .size-opt {
+            border: 1px solid rgba(128, 128, 128, 0.3);
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border-radius: var(--theme-radius);
+            transition: all 0.2s;
+        }
+
+        .size-opt.active,
+        .size-opt:hover {
+            border-color: var(--theme-primary);
+            background: var(--theme-primary);
+            color: var(--theme-bg);
+            /* Contrast text logic needed ideally, but usually bg is light so white text works? Or vice versa. */
+        }
+
+        /* Fix for light themes: dark primary -> white text. Dark themes: bright primary -> black text? 
+           For simplicity, let's assume primary is always good with white text except maybe yellow/cyan.
+           Actually tech theme cyan #00f2fe needs black text. 
+        */
+
+        .btn-add-cart {
+            display: block;
+            width: 100%;
+            padding: 1rem;
+            background: var(--theme-primary);
+            color: #fff;
+            /* Tech theme override via JS or css rule? */
+            text-align: center;
+            font-weight: 700;
+            border-radius: var(--theme-radius);
+            border: none;
+            cursor: pointer;
+            font-family: var(--theme-font-heading);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 1rem;
+            transition: opacity 0.2s;
+        }
+
+        .btn-add-cart:hover {
+            opacity: 0.9;
+        }
+
+        /* Tech theme specific override for text contrast */
+        /* We can handle this by trusting the user picked a readable primary or assume white text for now. (Tech theme is Cyan, white text is barely readable. Let's fix in store-theme-loader? No, css filter invert?) 
+           Let's just use a contrasting color variable in the future. For now, we'll force black text for Tech and White for others? No simpler.
+        */
+    </style>
+</head>
+
+<body>
+
+    <nav class="store-nav">
+        <div class="container nav-inner">
+            <a href="#" class="brand" id="navBrand">Store</a>
+            <div>
+                <a href="#">Cart (0)</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- Breadcrumbs -->
+        <div style="margin-bottom: 2rem; color: var(--theme-text-muted); font-size: 0.9rem;">
+            Home / Products / <span style="color: var(--theme-text);">Current Item</span>
+        </div>
+
+        <div class="product-layout">
+            <div class="product-gallery">
+                <!-- Image will be updated via JS based on randomness or theme -->
+                <img id="mainImage"
+                    src="https://images.unsplash.com/photo-1523381210434-271e8be1f52b?q=80&w=2070&auto=format&fit=crop"
+                    alt="Product">
+            </div>
+
+            <div class="product-info">
+                <h1>Premium Collection Item</h1>
+                <span class="price">$129.00</span>
+
+                <div class="description">
+                    <p>Experience the perfect blend of style and functionality. Crafted with premium materials to ensure
+                        durability and comfort. Whether you're upgrading your setup or refreshing your wardrobe, this is
+                        the ultimate choice.</p>
+                </div>
+
+                <div class="variants">
+                    <span class="variant-label">Select Option</span>
+                    <div class="size-selector">
+                        <div class="size-opt active">S</div>
+                        <div class="size-opt">M</div>
+                        <div class="size-opt">L</div>
+                        <div class="size-opt">XL</div>
+                    </div>
+                </div>
+
+                <a href="store-checkout.html" class="btn-add-cart"
+                    style="color: var(--theme-bg) == '#0f172a' ? '#000' : '#fff';">
+                    Add to Cart
+                </a>
+
+                <div
+                    style="margin-top: 2rem; font-size: 0.85rem; color: var(--theme-text-muted); display: grid; gap: 0.5rem;">
+                    <div style="display: flex; gap: 0.5rem; align-items: center;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path
+                                d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z">
+                            </path>
+                        </svg>
+                        Free Shipping Worldwide
+                    </div>
+                    <div style="display: flex; gap: 0.5rem; align-items: center;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                        </svg>
+                        2 Year Warranty
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Simple logic to swap content slightly based on theme
+        // The loader script runs first, so we can check params
+        window.addEventListener('load', () => {
+            const params = new URLSearchParams(window.location.search);
+            const theme = params.get('theme');
+            const img = document.getElementById('mainImage');
+            const btn = document.querySelector('.btn-add-cart');
+
+            if (theme === 'tech') {
+                img.src = 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?q=80&w=2070&auto=format&fit=crop';
+                document.querySelector('h1').innerText = "CyberDeck 2077";
+                // Fix contrast for cyan button
+                btn.style.color = '#000';
+            } else if (theme === 'grocery') {
+                img.src = 'https://images.unsplash.com/photo-1596700722217-1f1af8b5d3a5?q=80&w=2670&auto=format&fit=crop'; // Basket of veg
+                document.querySelector('h1').innerText = "Organic Farm Box";
+                document.querySelector('.price').innerText = "$35.00";
+                // Hide size selector
+                document.querySelector('.variants').style.display = 'none';
+            } else {
+                // Default Fashion
+                img.src = 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?q=80&w=1000&auto=format&fit=crop';
+            }
+        });
+    </script>
+</body>
+
+</html>

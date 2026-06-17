@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add First Product | ZCOMMERZ</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="icon" type="image/png" href="assets/images/favicon.png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="new_styles.css">
+    <style>
+        body {
+            background-color: #F8FAFC;
+        }
+
+        .product-form-container {
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        .form-section {
+            background: #fff;
+            border-radius: 12px;
+            border: 1px solid var(--border-light);
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .image-upload-area {
+            border: 2px dashed #e2e8f0;
+            border-radius: 12px;
+            padding: 3rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .image-upload-area:hover {
+            border-color: var(--primary);
+            background-color: var(--bg-neutral);
+        }
+    </style>
+</head>
+
+<body>
+
+    <nav class="header" style="position: sticky; background: #fff; border-bottom: 1px solid #e2e8f0; padding: 1rem 0;">
+        <div class="container header-container">
+            <a href="dashboard.html" class="logo"><img src="assets/images/logo.svg" alt="ZCOMMERZ"
+                    style="height: 24px; display: block;"></a>
+            <div class="user-profile">
+                <span style="color: var(--text-muted); font-size: 0.9rem;">Sarah Islam</span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="product-form-container">
+        <div style="margin-bottom: 2rem; display: flex; align-items: center; justify-content: space-between;">
+            <div>
+                <a href="dashboard.html" style="color: var(--text-muted); text-decoration: none; font-size: 0.9rem;">←
+                    Back to dashboard</a>
+                <h1 style="color: var(--primary-dark); margin-top: 0.5rem;">Add your first product</h1>
+            </div>
+
+        </div>
+
+        <div class="form-section">
+            <h3 style="margin-bottom: 1.5rem; color: var(--text-main);">Product details</h3>
+
+            <div class="form-field">
+                <label>Product name</label>
+                <input type="text" placeholder="e.g. Premium Cotton T-Shirt">
+            </div>
+
+            <div class="form-field">
+                <label>Description</label>
+                <textarea rows="4" placeholder="Describe your product..."
+                    style="width: 100%; border: 1px solid var(--border-light); border-radius: 8px; padding: 0.75rem; font-family: 'Inter', sans-serif; resize: vertical;"></textarea>
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h3 style="margin-bottom: 1.5rem; color: var(--text-main);">Media</h3>
+            <div class="image-upload-area">
+                <div
+                    style="width: 48px; height: 48px; background: #f1f5f9; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; color: #64748b;">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                        <polyline points="21 15 16 10 5 21"></polyline>
+                    </svg>
+                </div>
+                <p style="font-weight: 500; color: var(--primary-dark); margin-bottom: 0.5rem;">Click to upload image
+                </p>
+                <span style="font-size: 0.9rem; color: var(--text-muted);">PNG, JPG up to 10MB</span>
+            </div>
+        </div>
+
+        <div class="form-section">
+            <h3 style="margin-bottom: 1.5rem; color: var(--text-main);">Pricing & inventory</h3>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                <div class="form-field">
+                    <label>Price (৳)</label>
+                    <input type="text" placeholder="0.00">
+                </div>
+                <div class="form-field">
+                    <label>Compare at price</label>
+                    <input type="text" placeholder="0.00">
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1rem;">
+                <div class="form-field">
+                    <label>Stock quantity</label>
+                    <input type="number" placeholder="0">
+                </div>
+                <div class="form-field">
+                    <label>SKU (optional)</label>
+                    <input type="text" placeholder="">
+                </div>
+            </div>
+        </div>
+
+        <div style="text-align: right;">
+            <button class="btn btn-outline" style="margin-right: 1rem;"
+                onclick="window.location.href='dashboard.html'">Cancel</button>
+            <button class="btn btn-primary btn-lg" onclick="saveProduct()">Save & publish product</button>
+        </div>
+
+    </div>
+
+    <!-- Core App Logic -->
+    <script src="app-core.js"></script>
+
+    <script>
+        // Pre-fill header profile
+        document.addEventListener('DOMContentLoaded', () => {
+            ZCommerzApp.renderHeaderProfile();
+        });
+
+        function saveProduct() {
+            const btn = document.querySelector('.btn-primary');
+            const nameInput = document.querySelector('input[placeholder="e.g. Premium Cotton T-Shirt"]');
+            const priceInput = document.querySelector('input[placeholder="0.00"]');
+            const stockInput = document.querySelector('input[type="number"]');
+
+            // Basic Validation
+            if (!nameInput.value) {
+                alert('Please enter a product name');
+                return;
+            }
+
+            btn.innerText = 'Publishing...';
+            btn.style.opacity = '0.8';
+
+            // Create Product Object
+            const newProduct = {
+                name: nameInput.value,
+                price: parseFloat(priceInput.value) || 0,
+                stock: parseInt(stockInput.value) || 0,
+                image: 'assets/images/placeholder-product.png', // Mock image
+                status: 'active'
+            };
+
+            setTimeout(() => {
+                // Save to State
+                ZCommerzApp.addProduct(newProduct);
+
+                btn.innerText = 'Success!';
+                btn.style.backgroundColor = '#22c55e';
+                btn.style.borderColor = '#22c55e';
+
+                setTimeout(() => {
+                    window.location.href = 'dashboard.html?product_added=true';
+                }, 800);
+            }, 1000);
+        }
+    </script>
+</body>
+
+</html>

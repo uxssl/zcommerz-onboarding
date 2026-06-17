@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Store Setup | ZCOMMERZ</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="icon" type="image/png" href="assets/images/favicon.png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="new_styles.css">
+    <style>
+        body {
+            background-color: #F8FAFC;
+        }
+
+        .settings-container {
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        .form-section {
+            background: #fff;
+            border-radius: 12px;
+            border: 1px solid var(--border-light);
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1.5rem;
+        }
+
+        .setup-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            transition: all 0.2s;
+            cursor: pointer;
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .setup-item:hover {
+            border-color: var(--primary);
+            background: #f8fafc;
+        }
+
+        .setup-icon {
+            width: 40px;
+            height: 40px;
+            background: #f1f5f9;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 1rem;
+            color: #64748b;
+        }
+
+        .setup-info h4 {
+            margin: 0;
+            font-size: 1rem;
+            color: #0f172a;
+        }
+
+        .setup-info p {
+            margin: 2px 0 0 0;
+            font-size: 0.85rem;
+            color: #64748b;
+        }
+    </style>
+</head>
+
+<body>
+
+    <nav class="header" style="position: sticky; background: #fff; border-bottom: 1px solid #e2e8f0; padding: 1rem 0;">
+        <div class="container header-container">
+            <a href="dashboard.html" class="logo"><img src="assets/images/logo.svg" alt="ZCOMMERZ"
+                    style="height: 24px; display: block;"></a>
+            <div class="user-profile">
+                <!-- Profile Injected by JS -->
+            </div>
+        </div>
+    </nav>
+
+    <div class="settings-container">
+        <div style="margin-bottom: 2rem;">
+            <a href="dashboard.html" style="color: var(--text-muted); text-decoration: none; font-size: 0.9rem;">←
+                Back to dashboard</a>
+            <h1 style="color: var(--primary-dark); margin-top: 0.5rem;">Store Completion</h1>
+            <p style="color: var(--text-muted);">Complete these required steps to prepare your store for launch.</p>
+        </div>
+
+        <div class="form-section">
+            <h3 style="margin-bottom: 1.5rem; color: var(--text-main);">Logistics & Delivery</h3>
+
+            <div
+                style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; padding: 1.5rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;">
+                <div class="form-field" style="margin-bottom: 0;">
+                    <label style="font-weight: 500; font-size: 0.85rem; color: #64748b;">Inside Dhaka (BDT)</label>
+                    <input type="number" id="charge-inside" value="60"
+                        style="width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.6rem 0.8rem; font-size: 1rem;">
+                </div>
+                <div class="form-field" style="margin-bottom: 0;">
+                    <label style="font-weight: 500; font-size: 0.85rem; color: #64748b;">Outside Dhaka (BDT)</label>
+                    <input type="number" id="charge-outside" value="120"
+                        style="width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.6rem 0.8rem; font-size: 1rem;">
+                </div>
+            </div>
+
+            <div style="margin-bottom: 1rem; font-size: 0.85rem; color: #64748b; font-weight: 500;">Advanced Settings
+            </div>
+
+            <a href="setup-delivery.html" class="setup-item">
+                <div style="display: flex; align-items: center;">
+                    <div class="setup-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <rect x="1" y="3" width="15" height="13"></rect>
+                            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                            <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                            <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                        </svg>
+                    </div>
+                    <div class="setup-info">
+                        <h4>Delivery Charges & Zones</h4>
+                        <p>Set shipping rates for Dhaka and nationwide.</p>
+                    </div>
+                </div>
+                <div>
+                    <span class="btn btn-outline" style="padding: 0.5rem 1rem; font-size: 0.85rem;">Configure</span>
+                </div>
+            </a>
+        </div>
+
+        <div class="form-section">
+            <h3 style="margin-bottom: 1.5rem; color: var(--text-main);">Legal Pages</h3>
+            <p style="margin-bottom: 1.5rem; font-size: 0.9rem; color: #64748b;">Policies build trust with your
+                customers. We've generated standard templates for you.</p>
+
+            <div class="form-field">
+                <label>Refund Policy</label>
+                <textarea rows="4"
+                    style="width: 100%; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; font-size: 0.9rem; color: #334155;">Returns accepted within 7 days of delivery. Product must be unused and in original packaging. Shipping costs are non-refundable.</textarea>
+            </div>
+
+            <div class="form-field">
+                <label>Terms of Service</label>
+                <textarea rows="4"
+                    style="width: 100%; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem; font-size: 0.9rem; color: #334155;">By using this website, you agree to our standard terms and conditions regarding user conduct and purchase policies.</textarea>
+            </div>
+        </div>
+
+        <div style="text-align: right;">
+            <button class="btn btn-primary btn-lg" onclick="saveStoreSettings()">Save All Settings</button>
+        </div>
+
+    </div>
+
+    <!-- Core App Logic -->
+    <script src="app-core.js"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            ZCommerzApp.renderHeaderProfile();
+        });
+
+        function saveStoreSettings() {
+            const btn = document.querySelector('.btn-primary');
+            btn.innerText = 'Saving...';
+            btn.style.opacity = '0.8';
+
+            setTimeout(() => {
+                // Simulate saving policies
+                // In a real app, strict validation would verify if delivery was actually visited/configured
+
+                btn.innerText = 'Settings Saved';
+                btn.style.backgroundColor = '#22c55e';
+                btn.style.borderColor = '#22c55e';
+
+                setTimeout(() => {
+                    // Redirect back to dashboard with updated status
+                    window.location.href = 'dashboard.html?store_functional=true';
+                }, 800);
+            }, 1000);
+        }
+    </script>
+</body>
+
+</html>

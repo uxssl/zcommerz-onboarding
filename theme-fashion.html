@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AURA | Modern Fashion Store</title>
+    <link rel="stylesheet" href="themes.css">
+    <style>
+        :root {
+            --theme-primary: #1c1917;
+            /* Stone 900 */
+            --theme-bg: #fafaf9;
+            /* Stone 50 */
+            --theme-text: #292524;
+            --grid-gap: 3rem;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        h1,
+        h2,
+        h3,
+        .brand {
+            font-family: 'Playfair Display', serif;
+        }
+
+        .brand {
+            font-size: 2rem;
+            letter-spacing: -0.02em;
+            font-style: italic;
+        }
+
+        .theme-nav {
+            padding: 2rem 0;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+        }
+
+        .nav-links a {
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            letter-spacing: 0.1em;
+            font-weight: 500;
+        }
+
+        /* Hero */
+        .hero {
+            height: 80vh;
+            background: linear-gradient(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.1)), url('https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=2070&auto=format&fit=crop');
+            background-size: cover;
+            background-position: center;
+            display: flex;
+            align-items: flex-end;
+            /* Text at bottom */
+            justify-content: flex-start;
+            text-align: left;
+        }
+
+        .hero-content {
+            background: white;
+            padding: 3rem;
+            max-width: 500px;
+            margin: 0 0 4rem 4rem;
+        }
+
+        .hero h1 {
+            font-size: 3.5rem;
+            line-height: 1;
+            margin-bottom: 1.5rem;
+            font-weight: 400;
+        }
+
+        .btn-shop {
+            display: inline-block;
+            border-bottom: 1px solid currentColor;
+            padding-bottom: 2px;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            letter-spacing: 0.1em;
+            transition: opacity 0.2s;
+        }
+
+        .btn-shop:hover {
+            opacity: 0.6;
+        }
+
+        /* Categories */
+        .category-scroll {
+            display: flex;
+            gap: 2rem;
+            overflow-x: auto;
+            padding: 2rem 0;
+            margin-bottom: 2rem;
+            scrollbar-width: none;
+        }
+
+        .cat-pill {
+            padding: 0.75rem 2rem;
+            border: 1px solid #e7e5e4;
+            border-radius: 100px;
+            white-space: nowrap;
+            transition: all 0.2s;
+        }
+
+        .cat-pill:hover,
+        .cat-pill.active {
+            background: #1c1917;
+            color: white;
+            border-color: #1c1917;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <nav class="theme-nav">
+            <div class="nav-links">
+                <a href="store-product.html?theme=fashion">New Arrivals</a>
+                <a href="store-product.html?theme=fashion">Collections</a>
+                <a href="store-product.html?theme=fashion">Editorial</a>
+            </div>
+            <a href="store-product.html?theme=fashion" class="brand">Aura.</a>
+            <div class="nav-icons">
+                <a href="store-product.html?theme=fashion">Search</a>
+                <a href="store-product.html?theme=fashion">Cart (0)</a>
+            </div>
+        </nav>
+    </div>
+
+    <section class="hero">
+        <div class="hero-content">
+            <h1>The Summer Linen Edit.</h1>
+            <p style="margin-bottom: 2rem; color: #57534e;">Breathable fabrics designed for the heat. Effortless
+                elegance for your next getaway.</p>
+            <a href="store-product.html?theme=fashion" class="btn-shop">Explore Collection</a>
+        </div>
+    </section>
+
+    <div class="container">
+        <div style="display: flex; justify-content: center; margin-top: 4rem;">
+            <div class="category-scroll">
+                <a href="store-product.html?theme=fashion" class="cat-pill active">All</a>
+                <a href="store-product.html?theme=fashion" class="cat-pill">Dresses</a>
+                <a href="store-product.html?theme=fashion" class="cat-pill">Tops</a>
+                <a href="store-product.html?theme=fashion" class="cat-pill">Bottoms</a>
+                <a href="store-product.html?theme=fashion" class="cat-pill">Accessories</a>
+            </div>
+        </div>
+
+        <div class="product-grid">
+            <!-- Product 1 -->
+            <div class="product-card">
+                <div class="product-img">
+                    <img src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?q=80&w=1000&auto=format&fit=crop"
+                        alt="Fashion">
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                    <div>
+                        <h3 class="product-title">Linen Midi Dress</h3>
+                        <p style="color: #78716c; font-size: 0.9rem;">Natural Beige</p>
+                    </div>
+                    <span class="product-price">$89.00</span>
+                </div>
+            </div>
+            <!-- Product 2 -->
+            <div class="product-card">
+                <div class="product-img">
+                    <img src="https://images.unsplash.com/photo-1434389677669-e08b4cac3105?q=80&w=1000&auto=format&fit=crop"
+                        alt="Fashion">
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                    <div>
+                        <h3 class="product-title">Structured Blazer</h3>
+                        <p style="color: #78716c; font-size: 0.9rem;">Charcoal</p>
+                    </div>
+                    <span class="product-price">$145.00</span>
+                </div>
+            </div>
+            <!-- Product 3 -->
+            <div class="product-card">
+                <div class="product-img">
+                    <img src="https://images.unsplash.com/photo-1550614000-4b9519e02a48?q=80&w=987&auto=format&fit=crop"
+                        alt="Fashion">
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                    <div>
+                        <h3 class="product-title">Pleated Trousers</h3>
+                        <p style="color: #78716c; font-size: 0.9rem;">Sand</p>
+                    </div>
+                    <span class="product-price">$95.00</span>
+                </div>
+            </div>
+            <!-- Product 4 -->
+            <div class="product-card">
+                <div class="product-img">
+                    <img src="https://images.unsplash.com/photo-1483985988355-763728e1935b?q=80&w=2070&auto=format&fit=crop"
+                        alt="Fashion">
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                    <div>
+                        <h3 class="product-title">Silk Blouse</h3>
+                        <p style="color: #78716c; font-size: 0.9rem;">Pearl White</p>
+                    </div>
+                    <span class="product-price">$110.00</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="theme-footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div>
+                    <h3 class="brand" style="margin-bottom: 1rem;">Aura.</h3>
+                </div>
+                <div>
+                    <h4>Shop</h4>
+                    <ul>
+                        <li><a href="store-product.html?theme=fashion">New Arrivals</a></li>
+                        <li><a href="store-product.html?theme=fashion">Sale</a></li>
+                        <li><a href="store-product.html?theme=fashion">Accessories</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4>About</h4>
+                    <ul>
+                        <li><a href="store-product.html?theme=fashion">Our Story</a></li>
+                        <li><a href="store-product.html?theme=fashion">Sustainability</a></li>
+                        <li><a href="store-product.html?theme=fashion">Careers</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4>Newsletter</h4>
+                    <form
+                        style="display: flex; border-bottom: 1px solid #1c1917; padding-bottom: 0.5rem; margin-top: 1rem;">
+                        <input type="email" placeholder="Email Address"
+                            style="border: none; outline: none; background: transparent; flex: 1; font-family: 'Inter';">
+                        <button type="submit" style="border: none; background: none; cursor: pointer;">→</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </footer>
+</body>
+
+</html>

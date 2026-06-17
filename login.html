@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | ZCOMMERZ</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="icon" type="image/png" href="assets/images/favicon.png">
+    <link rel="stylesheet" href="style.css">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body class="login-page-body">
+
+    <!-- Animated Background Mesh -->
+    <div class="login-bg-mesh">
+        <div class="mesh-orb orb-1"></div>
+        <div class="mesh-orb orb-2"></div>
+        <div class="mesh-orb orb-3"></div>
+    </div>
+
+    <!-- Glass Main Card -->
+    <div class="login-glass-card">
+
+        <!-- Left Side: Visual/Brand -->
+        <div class="login-visual">
+            <div class="visual-brand">
+                <a href="index.html">
+                    <img src="assets/images/logo.svg" alt="ZCOMMERZ">
+                </a>
+            </div>
+
+            <!-- User Testimonial Slider -->
+            <div class="testimonial-block">
+                <span class="quote-mark">“</span>
+
+                <div class="testimonial-slider">
+                    <!-- Slide 1 -->
+                    <div class="testimonial-slide active">
+                        <p class="testimonial-text">
+                            I built my online shop in just one day! The best part is that I didn't need any help to
+                            start taking bKash and card payments. It’s simple, fast, and actually works.
+                        </p>
+                        <div class="testimonial-author">
+                            <img src="assets/images/user-sadia.png" alt="Sadia Rahman" class="avatar-circle"
+                                style="object-fit: cover; width: 48px; height: 48px; border-radius: 50%;">
+                            <div style="line-height: 1.3;">
+                                <div style="font-weight: 700; color: #1e293b;">Sadia Rahman</div>
+                                <div style="color: #64748b; font-size: 0.875rem;">Founder, Dhaka Trends</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Slide 2 -->
+                    <div class="testimonial-slide">
+                        <p class="testimonial-text">
+                            I used to track my sales in a notebook, which was a mess. Now, I can see all my orders and
+                            stock in one simple dashboard. It made my business much more organized.
+                        </p>
+                        <div class="testimonial-author">
+                            <div class="avatar-circle" style="background: #e0f2fe; color: #0284c7;">TI</div>
+                            <div style="line-height: 1.3;">
+                                <div style="font-weight: 700; color: #1e293b;">Tanvir Islam</div>
+                                <div style="color: #64748b; font-size: 0.875rem;">Owner, Gadget Hub</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Slide 3 -->
+                    <div class="testimonial-slide">
+                        <p class="testimonial-text">
+                            Delivery used to be my biggest headache. Now, I book couriers directly from my shop with
+                            just one click. It saves me hours of work every day.
+                        </p>
+                        <div class="testimonial-author">
+                            <div class="avatar-circle" style="background: #fdf2f8; color: #db2777;">FA</div>
+                            <div style="line-height: 1.3;">
+                                <div style="font-weight: 700; color: #1e293b;">Farhana Ahmed</div>
+                                <div style="color: #64748b; font-size: 0.875rem;">CEO, Deshi Kapor</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slider-dots">
+                    <div class="dot active" onclick="goToSlide(0)"></div>
+                    <div class="dot" onclick="goToSlide(1)"></div>
+                    <div class="dot" onclick="goToSlide(2)"></div>
+                </div>
+            </div>
+
+            <script>
+                let currentSlide = 0;
+                const slides = document.querySelectorAll('.testimonial-slide');
+                const dots = document.querySelectorAll('.dot');
+
+                function goToSlide(n) {
+                    // Reset
+                    slides.forEach(s => s.classList.remove('active'));
+                    dots.forEach(d => d.classList.remove('active'));
+
+                    // Set
+                    currentSlide = n;
+                    if (currentSlide >= slides.length) currentSlide = 0;
+
+                    slides[currentSlide].classList.add('active');
+                    dots[currentSlide].classList.add('active');
+                }
+
+                // Auto Play
+                setInterval(() => {
+                    goToSlide(currentSlide + 1);
+                }, 5000);
+            </script>
+
+            <div class="visual-footer">
+                <div class="footer-item">
+                    <i class="fa-solid fa-shield-halved" style="color: var(--primary);"></i> Bank-grade security
+                </div>
+                <div class="footer-item">
+                    <i class="fa-solid fa-check-circle" style="color: var(--primary);"></i> 99.9% uptime
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Side: Form -->
+        <div class="login-form-side">
+            <!-- Mobile Logo (Visible only on small screens) -->
+            <div class="mobile-brand" style="display: none; margin-bottom: 2rem;">
+                <a href="index.html">
+                    <img src="assets/images/logo.svg" alt="ZCOMMERZ" style="height: 28px;">
+                </a>
+            </div>
+
+            <!-- Step 1: Phone Input -->
+            <div id="loginStep">
+                <div class="form-header">
+                    <h2>Welcome back</h2>
+                    <p>Enter your phone number to manage your store</p>
+                </div>
+
+                <form id="loginForm" onsubmit="event.preventDefault(); showOtp();">
+                    <div class="floating-input-group">
+                        <label for="phone">Phone number</label>
+                        <div class="phone-combo">
+                            <div class="country-code-glass">+880</div>
+                            <input type="tel" id="phone" placeholder="1XXXXXXXXX" class="input-glass" required>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-glow">
+                        Send OTP code <i class="fa-solid fa-arrow-right" style="margin-left: 8px;"></i>
+                    </button>
+
+                    <div style="text-align: center; color: #94a3b8; font-size: 0.9rem; margin-top: 1rem;">
+                        Don't have a shop? <a href="signup.html"
+                            style="color: var(--primary); text-decoration: none; font-weight: 600;">Create now</a>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Step 2: OTP Verification -->
+            <div id="otpStep" style="display: none;">
+                <div style="margin-bottom: 2rem;">
+                    <button type="button" onclick="hideOtp()"
+                        style="background: none; border: none; color: #64748b; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; padding: 0; font-size: 0.9rem;">
+                        <i class="fa-solid fa-arrow-left"></i> Back
+                    </button>
+                </div>
+
+                <div class="form-header" style="margin-bottom: 1.5rem;">
+                    <h2>Verify identity</h2>
+                    <p>Enter the 6-digit code sent to your phone ending in <strong>****89</strong></p>
+                </div>
+
+                <div class="otp-inputs-group" style="justify-content: flex-start; margin-bottom: 2rem;">
+                    <input type="text" maxlength="1" class="otp-char-box" autofocus>
+                    <input type="text" maxlength="1" class="otp-char-box">
+                    <input type="text" maxlength="1" class="otp-char-box">
+                    <input type="text" maxlength="1" class="otp-char-box">
+                    <input type="text" maxlength="1" class="otp-char-box">
+                    <input type="text" maxlength="1" class="otp-char-box">
+                </div>
+
+                <a href="dashboard.html" class="btn-glow"
+                    style="display: block; text-decoration: none; line-height: 1.5; text-align: center;">
+                    Verify & login
+                </a>
+
+                <div style="margin-top: 1.5rem; font-size: 0.9rem; color: #64748b; text-align: center;">
+                    Didn't receive code? <a href="#" style="color: var(--primary);">Resend</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+
+    <script>
+        const loginStep = document.getElementById('loginStep');
+        const otpStep = document.getElementById('otpStep');
+        const otpInputs = document.querySelectorAll('.otp-char-box');
+
+        function showOtp() {
+            loginStep.style.display = 'none';
+            otpStep.style.display = 'block';
+            otpInputs[0].focus();
+        }
+
+        function hideOtp() {
+            otpStep.style.display = 'none';
+            loginStep.style.display = 'block';
+        }
+
+        // Auto-focus next input
+        otpInputs.forEach((input, index) => {
+            input.addEventListener('input', (e) => {
+                if (e.target.value.length === 1 && index < otpInputs.length - 1) {
+                    otpInputs[index + 1].focus();
+                }
+            });
+
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Backspace' && e.target.value.length === 0 && index > 0) {
+                    otpInputs[index - 1].focus();
+                }
+            });
+        });
+    </script>
+</body>
+
+</html>
