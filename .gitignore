@@ -1,0 +1,18 @@
+# Local Claude Code settings
+.claude/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Env & secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Dependencies / logs
+node_modules/
+*.log
