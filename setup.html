@@ -189,7 +189,7 @@
 
                     <div class="d-flex align-items-center justify-content-between mt-4">
                         <button class="btn btn-outline setup-btn-min-width"
-                            onclick="window.location.href='index.html'">Skip</button>
+                            onclick="window.location.href='dashboard.html'">Skip</button>
                         <button class="btn btn-primary setup-btn-min-width" onclick="goToStep(1)">Start setup</button>
                     </div>
                 </div>
@@ -312,6 +312,27 @@
                                     </label>
                                 </div>
                             </div>
+
+                            <div class="form-field">
+                                <label>Do you have a trade license? <span class="required setup-required-star">*</span></label>
+                                <div class="otp-options-wrapper">
+                                    <label class="otp-option">
+                                        <input type="radio" name="trade_license" value="yes" checked
+                                            onchange="setTradeLicense('yes')">
+                                        <span class="radio-marker"></span>
+                                        <span class="option-label">Yes</span>
+                                    </label>
+                                    <label class="otp-option">
+                                        <input type="radio" name="trade_license" value="no"
+                                            onchange="setTradeLicense('no')">
+                                        <span class="radio-marker"></span>
+                                        <span class="option-label">No</span>
+                                    </label>
+                                </div>
+                                <p id="trade-license-hint" class="trade-license-hint" hidden>
+                                    No problem — you can still accept online payments through Easy Wallet.
+                                </p>
+                            </div>
                         </div>
 
                         <!-- <div class="form-divider setup-form-divider">
@@ -428,8 +449,8 @@
 
                     <div class="credit-card-form">
 
-                        <!-- Bangla QR Section -->
-                        <div class="payment-group-box">
+                        <!-- Bangla QR Section (hidden when merchant has no trade license) -->
+                        <div class="payment-group-box" id="bangla-qr-section">
                             <div class="payment-header">
                                 <div class="payment-icon-bg setup-payment-icon-bg">
                                     <img src="https://images.seeklogo.com/logo-png/61/2/bangla-qr-logo-png_seeklogo-616302.png"
@@ -494,10 +515,11 @@
                         </div>
 
                         <!-- Manual Channels -->
-                        <h3 class="subsection-title">Additional Channels</h3>
+                        <h3 class="subsection-title" id="channels-title">Additional Channels</h3>
 
                         <div class="channel-list">
-                            <label class="channel-item">
+                            <!-- SSLCOMMERZ: shown when merchant has a trade license -->
+                            <label class="channel-item" id="channel-sslcommerz">
                                 <div class="channel-left">
                                     <img src="assets/images/favicon.png" alt="" width="24px">
                                     <div>
@@ -509,6 +531,21 @@
                                             </a>
                                         </p>
 
+                                    </div>
+                                </div>
+                                <div class="switch-small">
+                                    <input type="checkbox" checked>
+                                    <span class="slider-small round"></span>
+                                </div>
+                            </label>
+
+                            <!-- CashBaba: replaces SSLCOMMERZ when merchant has no trade license -->
+                            <label class="channel-item" id="channel-cashbaba" hidden>
+                                <div class="channel-left">
+                                    <img src="assets/images/cashbaba-icon.svg" alt="" width="24px">
+                                    <div>
+                                        <h4>Easy Wallet</h4>
+                                        <p>Accept online payments without a trade license.</p>
                                     </div>
                                 </div>
                                 <div class="switch-small">
@@ -552,61 +589,37 @@
                             <div class="tab-slider"></div>
                             <button class="pricing-tab-btn active" data-period="monthly">Monthly</button>
                             <button class="pricing-tab-btn" data-period="yearly">
-                                Yearly <span class="badge-save">Save 15%</span>
+                                Yearly <span class="badge-save">-15%</span>
                             </button>
                         </div>
                     </div>
 
                     <div class="pricing-grid">
                         <!-- START Plan -->
-                        <div class="pricing-card" data-plan="start" data-monthly="350" data-yearly="3500"
-                            data-gateway="3000" id="card-start" onclick="selectSetupPlan('start')">
+                        <div class="pricing-card" data-plan="start" data-monthly="499" data-yearly="5000"
+                            data-monthly-original="699" data-yearly-original="7140" id="card-start" onclick="selectSetupPlan('start')">
                             <div class="plan-name">Start</div>
-                            <div class="plan-price">৳<span class="amount">350</span><span class="period">/mo</span>
+                            <div class="plan-price">৳<span class="amount">499</span><span class="period">/mo</span>
                             </div>
-                            <div class="plan-desc">For new founders</div>
-                            <!-- Gateway Optional Addon -->
-                            <div class="gateway-addon">
-                                <label class="gateway-toggle-row" onclick="event.stopPropagation()">
-                                    <span class="gateway-label">
-                                        Add SSLCOMMERZ payment gateway (optional)
-                                        <span class="info-trigger">
-                                            <i class="fa-solid fa-circle-info"></i>
-                                            <span class="info-content">
-                                                <strong>Package Features:</strong>
-                                                <ul>
-                                                    <li>Payment Gateway</li>
-                                                </ul>
-                                            </span>
-                                        </span>
-                                    </span>
-                                    <div class="switch-small">
-                                        <input type="checkbox" class="gateway-toggle">
-                                        <span class="slider-small round"></span>
-                                    </div>
-                                </label>
-                                <div class="gateway-fee-text">One-time installation charge: ৳3,000 (for 1 year)</div>
-                            </div>
+                            <div class="plan-compare"><s class="plan-old-price">৳<span class="old-amount">699</span></s><span class="plan-save">Save ৳<span class="save-amount">200</span></span></div>
+                            <div class="plan-desc">Perfect for starting your journey</div>
 
                             <button class="btn btn-outline-primary btn-block plan-btn"
-                                onclick="selectSetupPlan('start')">Select
-                                Plan</button>
+                                onclick="selectSetupPlan('start')">Get Started</button>
 
 
                             <ul class="plan-features">
-                                <li><span>List up to 20 products</span></li>
-                                <li><span>Sell up to 50 orders / month</span></li>
-                                <li><span>Payments & delivery integrated</span></li>
-                                <li><span>Basic sales & order dashboard</span></li>
-                                <li><span>Order tracking for pending / delivered products</span></li>
-                                <li><span>SMS alerts for shop owner</span></li>
-                                <li><span>Automated order status updates to customers (Order Received,
-                                        Shipped, Delivered)</span></li>
-                                <li><span>1 shop owner access</span></li>
+                                <li><span>Unlimited Products</span></li>
+                                <li><span>Seamless Payment &amp; Logistics Integration</span></li>
+                                <li><span>Show Total Revenue, Order Shipped, Sales Overview, Latest orders in the dashboard</span></li>
+                                <li><span>Pending &amp; Delivered Order Tracking</span></li>
+                                <li><span>Instant notify alert to merchant on new orders</span></li>
+                                <li><span>Automated order status updates to customers (Order Received, Shipped, Delivered)</span></li>
+                                <li><span>Only Shop Owner access</span></li>
                                 <li><span>Unlimited customers</span></li>
                                 <li class="no-check">
                                     <span class="setup-feature-not-available">&#10005;</span>
-                                    <span> No coupons or campaigns </span>
+                                    <span>No Coupon or Campaign feature</span>
                                 </li>
                             </ul>
 
@@ -614,61 +627,33 @@
                         </div>
 
                         <!-- GROWTH Plan -->
-                        <div class="pricing-card featured" data-plan="growth" data-monthly="850" data-yearly="9000"
-                            data-gateway="5000" id="card-growth" onclick="selectSetupPlan('growth')">
-                            <div class="popular-tag">Recommended</div>
+                        <div class="pricing-card featured" data-plan="growth" data-monthly="1049" data-yearly="10500"
+                            data-monthly-original="1499" data-yearly-original="15288" id="card-growth" onclick="selectSetupPlan('growth')">
+                            <div class="popular-tag">Best Value</div>
                             <div class="plan-name">Growth</div>
-                            <div class="plan-price">৳<span class="amount">850</span><span class="period">/mo</span>
+                            <div class="plan-price">৳<span class="amount">1,049</span><span class="period">/mo</span>
                             </div>
-                            <div class="plan-desc">For growing businesses</div>
+                            <div class="plan-compare"><s class="plan-old-price">৳<span class="old-amount">1,499</span></s><span class="plan-save">Save ৳<span class="save-amount">450</span></span></div>
+                            <div class="plan-desc">Designed for scaling brands</div>
 
-                            <div class="gateway-addon">
-                                <label class="gateway-toggle-row" onclick="event.stopPropagation()">
-                                    <span class="gateway-label">
-                                        Add SSLCOMMERZ payment gateway (optional)
-                                        <span class="info-trigger">
-                                            <i class="fa-solid fa-circle-info"></i>
-                                            <span class="info-content">
-                                                <strong>Package Features:</strong>
-                                                <ul>
-                                                    <li>Payment Gateway</li>
-                                                    <li>Payment Link</li>
-                                                </ul>
-                                            </span>
-                                        </span>
-                                    </span>
-                                    <div class="switch-small">
-                                        <input type="checkbox" class="gateway-toggle">
-                                        <span class="slider-small round"></span>
-                                    </div>
-                                </label>
-                                <div class="gateway-fee-text">One-time installation charge: ৳5,000 (for 1 year)</div>
-                            </div>
 
                             <button class="btn btn-outline-primary btn-block plan-btn"
-                                onclick="selectSetupPlan('growth')">
-                                Select Plan
-                            </button>
+                                onclick="selectSetupPlan('growth')">Get Started</button>
 
 
                             <ul class="plan-features">
-                                <li><span>List up to 50 products</span></li>
-                                <li><span>Sell up to 100 orders / month</span></li>
-                                <li><span>Payments & delivery integrated</span></li>
-                                <li><span>Advanced sales reports for sales, orders, pending & delivered order
-                                        reports</span>
-                                </li>
-                                <li><span>Show top-selling products insights (Daily/Weekly/Monthly)</span>
-                                </li>
-                                <li><span>Show customer insights (repeat vs new customers)</span></li>
-                                <li><span>Automated order status updates to customers (Order Received, Shipped,
-                                        Delivered)</span></li>
-                                <li><span>Will show low stock alerts</span></li>
-                                <li><span>Access to owner + 2 staff access</span></li>
+                                <li><span>Unlimited Products</span></li>
+                                <li><span>Seamless Payment &amp; Logistics Integration</span></li>
+                                <li><span>Show Total Revenue, Order Shipped, Products, Customers, Catagories, Sales Overview, Latest orders in the dashboard</span></li>
+                                <li><span>Pending &amp; Delivered Order Tracking</span></li>
+                                <li><span>Instant notify alert to merchant on new orders</span></li>
+                                <li><span>Automated customer notifications (Order Received, Shipped, Delivered)</span></li>
+                                <li><span>Low Stock Alerts</span></li>
+                                <li><span>Owner + 2 Staff Members access</span></li>
                                 <li><span>Unlimited customers</span></li>
                                 <li class="no-check">
                                     <span class="setup-feature-available">&#10003;</span>
-                                    <span>Coupons available</span>
+                                    <span>Coupon Feature Available</span>
                                 </li>
                             </ul>
 
@@ -676,63 +661,35 @@
                         </div>
 
                         <!-- PRO Plan -->
-                        <div class="pricing-card" data-plan="pro" data-monthly="1950" data-yearly="20000"
-                            data-gateway="10000" id="card-pro" onclick="selectSetupPlan('pro')">
+                        <div class="pricing-card" data-plan="pro" data-monthly="2299" data-yearly="23500"
+                            data-monthly-original="3299" data-yearly-original="33660" id="card-pro" onclick="selectSetupPlan('pro')">
                             <div class="plan-name">Pro</div>
-                            <div class="plan-price">৳<span class="amount">1950</span><span class="period">/mo</span>
+                            <div class="plan-price">৳<span class="amount">2,299</span><span class="period">/mo</span>
                             </div>
-                            <div class="plan-desc">For scaling enterprises</div>
+                            <div class="plan-compare"><s class="plan-old-price">৳<span class="old-amount">3,299</span></s><span class="plan-save">Save ৳<span class="save-amount">1,000</span></span></div>
+                            <div class="plan-desc">Maximum power and insights</div>
 
-                            <div class="gateway-addon">
-                                <label class="gateway-toggle-row" onclick="event.stopPropagation()">
-                                    <span class="gateway-label">
-                                        Add SSLCOMMERZ payment gateway (optional)
-                                        <span class="info-trigger">
-                                            <i class="fa-solid fa-circle-info"></i>
-                                            <span class="info-content">
-                                                <strong>Package Features:</strong>
-                                                <ul>
-                                                    <li>Payment Gateway</li>
-                                                    <li>Payment Link</li>
-                                                    <li>Digital EMI</li>
-                                                    <li>Invoice solution</li>
-                                                    <li>Android/iOS SDK</li>
-                                                </ul>
-                                            </span>
-                                        </span>
-                                    </span>
-                                    <div class="switch-small">
-                                        <input type="checkbox" class="gateway-toggle">
-                                        <span class="slider-small round"></span>
-                                    </div>
-                                </label>
-                                <div class="gateway-fee-text">One-time installation charge: ৳10,000 (for 1 year)</div>
-                            </div>
 
-                            <button class="btn btn-outline-primary btn-block plan-btn" onclick="selectSetupPlan('pro')">
-                                Select Plan
-                            </button>
+                            <button class="btn btn-outline-primary btn-block plan-btn" onclick="selectSetupPlan('pro')">Get Started</button>
 
 
                             <ul class="plan-features">
-                                <li><span>List up to Unlimited products</span></li>
-                                <li><span>Sell up to Unlimited orders</span></li>
-                                <li><span>Payments & delivery integrated</span></li>
-                                <li><span>Summary of total sales, total orders, pending orders and delivered
-                                        orders.</span></li>
-                                <li><span>Show top-selling products insights (Daily/Weekly/Monthly)</span>
-                                </li>
-                                <li><span>Show customer insights (repeat vs new customers)</span></li>
-                                <li><span>Includes conversion funnels (where users drop off)</span></li>
-                                <li><span>Shows abandoned cart value</span></li>
+                                <li><span>Unlimited Products</span></li>
+                                <li><span>Seamless Payment &amp; Logistics Integration</span></li>
+                                <li><span>Show Total Revenue, Order Shipped, Products, Customers, Catagories, Sales Overview, Latest orders, Order by status in the dashboard</span></li>
+                                <li><span>Pending &amp; Delivered Order Tracking</span></li>
+                                <li><span>Instant notify alert to merchant on new orders</span></li>
+                                <li><span>Automated customer notifications (Order Received, Shipped, Delivered)</span></li>
+                                <li><span>Inventory Aging Reports (slow-moving products)</span></li>
                                 <li><span>Shows inventory aging reports (what's not selling)</span></li>
-                                <li><span>Automated order status updates to customers (Order Received, Shipped,
-                                        Delivered)</span></li>
-                                <li><span>Owner + 4 staff access</span></li>
-                                <li><span>Unlimited customers</span></li>
+                                <li><span>Instant notify order alerts</span></li>
+                                <li><span>Low Stock Alerts</span></li>
+                                <li><span>Abandoned Cart Recovery reminders</span></li>
+                                <li><span>Owner + 4 Staff Members access</span></li>
+                                <li><span>Unlimited Customers</span></li>
                                 <li class="no-check">
                                     <span class="setup-feature-available">&#10003;</span>
-                                    <span>Coupons & campaigns</span>
+                                    <span>Coupon &amp; Campaign Features Available</span>
                                 </li>
                             </ul>
 
@@ -955,6 +912,24 @@
         }
 
 
+        // Trade license decides the payment options:
+        // yes → Bangla QR + SSLCOMMERZ (regular flow); no → CashBaba only, no Bangla QR.
+        function setTradeLicense(value) {
+            const hasLicense = value === 'yes';
+            const toggle = (id, show) => {
+                const el = document.getElementById(id);
+                if (el) el.hidden = !show;
+            };
+
+            toggle('trade-license-hint', !hasLicense);
+            toggle('bangla-qr-section', hasLicense);
+            toggle('channel-sslcommerz', hasLicense);
+            toggle('channel-cashbaba', !hasLicense);
+
+            const title = document.getElementById('channels-title');
+            if (title) title.textContent = hasLicense ? 'Additional Channels' : 'Payment Channels';
+        }
+
         // --- New Pricing Logic ---
 
         let isYearly = false;
@@ -1034,7 +1009,14 @@
             if (priceAmountEl) {
                 priceAmountEl.textContent = basePrice.toLocaleString();
             }
-            if (pricePeriodEl) pricePeriodEl.textContent = isYearly ? '/yr' : '/mo';
+            if (pricePeriodEl) pricePeriodEl.textContent = isYearly ? '/year' : '/mo';
+
+            // Original (crossed-out) price and savings
+            const originalPrice = parseInt(isYearly ? card.dataset.yearlyOriginal : card.dataset.monthlyOriginal) || 0;
+            const oldAmountEl = card.querySelector('.plan-compare .old-amount');
+            const saveAmountEl = card.querySelector('.plan-compare .save-amount');
+            if (oldAmountEl) oldAmountEl.textContent = originalPrice.toLocaleString();
+            if (saveAmountEl) saveAmountEl.textContent = Math.max(originalPrice - basePrice, 0).toLocaleString();
 
             // Handle Gateway Summary
             if (gatewayAddon) {
@@ -1073,19 +1055,26 @@
             // Capture Inputs
             const name = document.getElementById('setup-name').value;
             const email = document.getElementById('setup-email').value;
+            const phone = document.getElementById('setup-phone').value.replace(/\D/g, '').slice(-11);
             const storeName = document.getElementById('storeNameInput').value;
             const storeUrl = document.getElementById('storeUrlInput').value;
 
             // Save to App State
-            if (window.ZCommerzApp) {
-                const app = window.ZCommerzApp;
+            if (window.ZCommerz) {
+                const app = window.ZCommerz;
 
                 // Update User
                 if (name) app.state.user.name = name;
                 if (email) app.state.user.email = email;
+                // Login number; Easy Wallet uses it as the default wallet number
+                if (phone) app.state.user.phone = phone;
 
                 // Update Store
                 if (storeName) app.state.store.name = storeName;
+
+                // Trade license decides Easy Wallet vs SSLCOMMERZ on the dashboard
+                const license = document.querySelector('input[name="trade_license"]:checked');
+                app.state.store.hasTradeLicense = !license || license.value === 'yes';
                 if (storeUrl) {
                     if (storeUrl.includes('.')) app.state.store.domain = storeUrl;
                     else app.state.store.domain = storeUrl + '.zcommerz.com';
@@ -1093,16 +1082,14 @@
 
                 // Update Plan
                 app.state.subscription.plan = selectedPlan;
-                app.state.subscription.status = isTrial ? 'trial' : 'pending_payment';
+                // No billing page in this prototype: "Pay now" counts as paid
+                app.state.subscription.status = isTrial ? 'trial' : 'active';
 
                 app.save();
             }
 
-            if (isTrial) {
-                window.location.href = 'dashboard.html?welcome=true';
-            } else {
-                window.location.href = 'billing.html?plan=' + selectedPlan + '&from_setup=true';
-            }
+            // Both choices finish setup on the dashboard
+            window.location.href = 'dashboard.html?welcome=true';
         }
 
         function goToBilling() {

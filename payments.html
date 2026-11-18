@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment Methods | ZCOMMERZ</title>
+    <link rel="icon" type="image/png" href="assets/images/favicon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="dashboard.css">
+</head>
+
+<body data-page="payments" class="bg-soft">
+    <div class="dash-layout" id="dashLayout">
+        <aside class="dash-sidebar" id="dashSidebar"></aside>
+        <div class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+
+        <div class="dash-main">
+            <header class="dash-header" id="dashHeader" data-variant="plan"></header>
+
+            <main class="dash-content">
+
+                <section class="pm-page">
+                    <div class="pm-title">
+                        <h1>Payment Methods</h1>
+                        <p>Enable payment methods and configure gateway credentials for your shop.</p>
+                    </div>
+
+                    <!-- Cash on Delivery -->
+                    <div class="pm-card pm-cod">
+                        <span class="pm-cod-icon"><i data-lucide="truck"></i></span>
+                        <div class="pm-cod-text">
+                            <div class="pm-title-row">
+                                <h3>Cash on Delivery</h3>
+                                <span class="status-pill success" id="codStatus"><span class="dot"></span>Active</span>
+                            </div>
+                            <p>Customers pay when their order arrives. No gateway credentials needed.</p>
+                        </div>
+                        <button type="button" class="switch" role="switch" aria-checked="true" aria-label="Cash on Delivery"
+                            id="codSwitch" onclick="toggleCod(this)"></button>
+                    </div>
+
+                    <!-- ===== SSLCOMMERZ (merchant has a trade license) ===== -->
+                    <div class="pm-card pm-gateway" id="gw-sslcommerz">
+                        <div class="pm-gw-info">
+                            <span class="pm-gw-logo ssl"><b>SSLCOMMERZ</b></span>
+                            <p>Accept cards, mobile banking and internet banking payments securely across Bangladesh.</p>
+                            <ul class="pm-features">
+                                <li><span class="pm-f-icon"><i data-lucide="shield"></i></span>
+                                    <div><b>Accept payments securely</b><small>Bank-grade security for every transaction</small></div></li>
+                                <li><span class="pm-f-icon"><i data-lucide="layout-grid"></i></span>
+                                    <div><b>36+ payment channels</b><small>Cards, mobile banking, internet banking &amp; more</small></div></li>
+                                <li><span class="pm-f-icon"><i data-lucide="zap"></i></span>
+                                    <div><b>Real-time settlement</b><small>Advanced fraud protection built in</small></div></li>
+                                <li><span class="pm-f-icon"><i data-lucide="users"></i></span>
+                                    <div><b>Trusted by 10,000+ merchants</b><small>Powering businesses across Bangladesh</small></div></li>
+                            </ul>
+                        </div>
+
+                        <div class="pm-gw-config">
+                            <div class="pm-config-head">
+                                <div>
+                                    <div class="pm-title-row">
+                                        <h2>Connect your account</h2>
+                                        <span class="status-pill warn" id="sslStatus"><span class="dot"></span>Configuring</span>
+                                    </div>
+                                    <p>Enter the Store ID and Store password from your SSLCOMMERZ merchant panel.</p>
+                                </div>
+                                <div class="pm-config-status">
+                                    <button type="button" class="switch" role="switch" aria-checked="false" aria-label="SSLCOMMERZ"
+                                        id="sslSwitch" disabled onclick="toggleSwitch(this)"></button>
+                                </div>
+                            </div>
+
+                            <!-- Credentials are never stored by this prototype -->
+                            <form id="sslForm" onsubmit="saveSslCredentials(event)" autocomplete="off" novalidate>
+                                <div class="pm-formbox">
+                                <div class="pm-grid-2">
+                                    <div class="pm-field">
+                                        <label for="sslStoreId">Store ID</label>
+                                        <input id="sslStoreId" class="pm-input" placeholder="Enter your Store ID" spellcheck="false">
+                                    </div>
+                                    <div class="pm-field">
+                                        <label for="sslStorePass">Store password</label>
+                                        <div class="pm-input-wrap">
+                                            <input id="sslStorePass" type="password" class="pm-input" placeholder="Enter your Store password"
+                                                autocomplete="new-password">
+                                            <button type="button" class="pm-eye" onclick="togglePassword(this)" aria-label="Show password">
+                                                <i data-lucide="eye-off"></i></button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="pm-field">
+                                    <label for="sslApiUrl">Direct API URL</label>
+                                    <input id="sslApiUrl" class="pm-input" value="https://sandbox.sslcommerz.com" spellcheck="false">
+                                </div>
+                                <div class="pm-field">
+                                    <label for="sslEnv">Environment</label>
+                                    <select id="sslEnv" class="pm-input" onchange="syncApiUrl(this.value)">
+                                        <option value="sandbox" selected>sandbox</option>
+                                        <option value="live">live</option>
+                                    </select>
+                                </div>
+                                <p class="pm-form-msg" id="sslMsg" hidden></p>
+                                </div>
+                                <div class="pm-actions">
+                                    <button type="submit" class="pm-btn-primary"><i data-lucide="save"></i>Save credentials</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- ===== Easy Wallet (merchant has no trade license) ===== -->
+                    <div class="pm-card pm-gateway" id="gw-easywallet" hidden>
+                        <div class="pm-gw-info">
+                            <span class="pm-gw-logo"><img src="assets/images/cashbaba-icon.svg" alt=""><b>Easy Wallet</b></span>
+                            <p>Accept online payments without a trade license. Register with your NID and mobile number.</p>
+                            <ul class="pm-features">
+                                <li><span class="pm-f-icon"><i data-lucide="shield-check"></i></span>
+                                    <div><b>No trade license needed</b><small>Sign up with your NID and mobile number</small></div></li>
+                                <li><span class="pm-f-icon"><i data-lucide="smartphone"></i></span>
+                                    <div><b>Uses your ZCOMMERZ number</b><small>Your verified login number becomes your wallet number</small></div></li>
+                                <li><span class="pm-f-icon"><i data-lucide="id-card"></i></span>
+                                    <div><b>e-KYC with your NID</b><small>Upload your NID and a selfie to verify</small></div></li>
+                                <li><span class="pm-f-icon"><i data-lucide="store"></i></span>
+                                    <div><b>Made for small sellers</b><small>Sell from your shop, home or social page</small></div></li>
+                            </ul>
+                        </div>
+
+                        <div class="pm-gw-config">
+                            <div class="pm-config-head">
+                                <div>
+                                    <div class="pm-title-row">
+                                        <h2>Set up Easy Wallet</h2>
+                                        <span class="status-pill muted" id="ewStatus"><span class="dot"></span>Not set up</span>
+                                    </div>
+                                    <p>Accept online payments in your store through Easy Wallet.</p>
+                                </div>
+                                <div class="pm-config-status">
+                                    <button type="button" class="switch" role="switch" aria-checked="false" aria-label="Easy Wallet"
+                                        id="ewSwitch" disabled hidden onclick="toggleSwitch(this)"></button>
+                                </div>
+                            </div>
+                            <div id="ewFlow"></div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+    <script src="app-core.js"></script>
+    <script src="dash-shell.js"></script>
+    <script src="easy-wallet.js"></script>
+    <script>
+        // Each merchant sees only their own gateway: trade license Yes → SSLCOMMERZ, No → Easy Wallet
+        function showGateway(hasLicense) {
+            document.getElementById('gw-sslcommerz').hidden = !hasLicense;
+            document.getElementById('gw-easywallet').hidden = hasLicense;
+        }
+
+        // ---- Switches ----
+        function setSwitch(btn, on) {
+            btn.setAttribute('aria-checked', String(on));
+        }
+
+        function toggleSwitch(btn) {
+            if (btn.disabled) return;
+            setSwitch(btn, btn.getAttribute('aria-checked') !== 'true');
+        }
+
+        function setPill(pill, tone, text) {
+            pill.className = 'status-pill ' + tone;
+            pill.innerHTML = '<span class="dot"></span>' + text;
+        }
+
+        function toggleCod(btn) {
+            toggleSwitch(btn);
+            const on = btn.getAttribute('aria-checked') === 'true';
+            setPill(document.getElementById('codStatus'), on ? 'success' : 'muted', on ? 'Active' : 'Inactive');
+        }
+
+        // ---- SSLCOMMERZ credentials (never stored) ----
+        function togglePassword(btn) {
+            const input = btn.previousElementSibling;
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+            btn.innerHTML = `<i data-lucide="${show ? 'eye' : 'eye-off'}"></i>`;
+            lucide.createIcons({ attrs: { 'stroke-width': 1.75 } });
+        }
+
+        function syncApiUrl(env) {
+            document.getElementById('sslApiUrl').value =
+                env === 'live' ? 'https://securepay.sslcommerz.com' : 'https://sandbox.sslcommerz.com';
+        }
+
+        function saveSslCredentials(e) {
+            e.preventDefault();
+            const id = document.getElementById('sslStoreId');
+            const pass = document.getElementById('sslStorePass');
+            const msg = document.getElementById('sslMsg');
+            const missing = [id, pass].filter(i => !i.value.trim());
+            [id, pass].forEach(i => i.classList.toggle('invalid', missing.includes(i)));
+            msg.hidden = false;
+            if (missing.length) {
+                msg.className = 'pm-form-msg error';
+                msg.textContent = 'Enter your Store ID and Store password.';
+                missing[0].focus();
+                return;
+            }
+            msg.className = 'pm-form-msg ok';
+            msg.textContent = 'Credentials saved. You can now turn on SSLCOMMERZ.';
+            setPill(document.getElementById('sslStatus'), 'success', 'Active');
+            const sw = document.getElementById('sslSwitch');
+            sw.disabled = false;
+            setSwitch(sw, true);
+        }
+
+        // ---- Easy Wallet ----
+        function renderEwStatus(status) {
+            const pill = document.getElementById('ewStatus');
+            const sw = document.getElementById('ewSwitch');
+            if (status === 'connected') setPill(pill, 'success', 'Active');
+            else if (status === 'in_review') setPill(pill, 'warn', 'In review');
+            else setPill(pill, 'muted', 'Not set up');
+            // The on/off switch only makes sense once the wallet is connected
+            sw.hidden = status !== 'connected';
+            sw.disabled = status !== 'connected';
+            setSwitch(sw, status === 'connected');
+        }
+
+        EasyWallet.mount(document.getElementById('ewFlow'), { variant: 'inline' });
+        EasyWallet.start({ focus: false });
+        renderEwStatus(EasyWallet.status());
+        window.addEventListener('easywallet:status', e => renderEwStatus(e.detail));
+
+        // Uses the setup answer (?license=yes|no overrides it). Opened without going through setup,
+        // the page defaults to Easy Wallet for the demo.
+        (function chooseGateway() {
+            const param = new URLSearchParams(location.search).get('license');
+            const store = (Dash.state().store) || {};
+            let hasLicense;
+            if (param === 'yes' || param === 'no') hasLicense = param === 'yes';
+            else if (typeof store.hasTradeLicense === 'boolean') hasLicense = store.hasTradeLicense;
+            else hasLicense = false;
+            showGateway(hasLicense);
+        })();
+        if (window.lucide) lucide.createIcons({ attrs: { 'stroke-width': 1.75 } });
+    </script>
+</body>
+
+</html>

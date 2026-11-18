@@ -6478,6 +6478,39 @@ body.setup-page {
   color: var(--primary);
 }
 
+/* Trade-license branching: components set their own display, so make `hidden` win */
+#view-identity [hidden],
+#view-payment [hidden] {
+  display: none !important;
+}
+
+/* Plan card: crossed-out original price + savings */
+.plan-compare {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+}
+
+.plan-old-price {
+  color: #94a3b8;
+}
+
+.plan-save {
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #15803d;
+  font-weight: 600;
+}
+
+.trade-license-hint {
+  margin: 0.375rem 0 0;
+  font-size: 0.8125rem;
+  color: #64748b;
+}
+
 .setup-mt-2rem {
   margin-top: 0.5rem;
 }
