@@ -117,15 +117,12 @@
                         <div class="pm-gw-info">
                             <span class="pm-gw-logo"><img src="assets/images/cashbaba-icon.svg" alt=""><b>Easy Wallet</b></span>
                             <p>Accept online payments without a trade license. Register with your NID and mobile number.</p>
-                            <ul class="pm-features">
-                                <li><span class="pm-f-icon"><i data-lucide="shield-check"></i></span>
-                                    <div><b>No trade license needed</b><small>Sign up with your NID and mobile number</small></div></li>
-                                <li><span class="pm-f-icon"><i data-lucide="smartphone"></i></span>
-                                    <div><b>Uses your ZCOMMERZ number</b><small>Your verified login number becomes your wallet number</small></div></li>
-                                <li><span class="pm-f-icon"><i data-lucide="id-card"></i></span>
-                                    <div><b>e-KYC with your NID</b><small>Upload your NID and a selfie to verify</small></div></li>
-                                <li><span class="pm-f-icon"><i data-lucide="store"></i></span>
-                                    <div><b>Made for small sellers</b><small>Sell from your shop, home or social page</small></div></li>
+                            <!-- One line each: the tagline above already says NID + mobile number -->
+                            <ul class="pm-features compact">
+                                <li><span class="pm-f-icon"><i data-lucide="shield-check"></i></span><b>No trade license needed</b></li>
+                                <li><span class="pm-f-icon"><i data-lucide="smartphone"></i></span><b>Works with your ZCOMMERZ number</b></li>
+                                <li><span class="pm-f-icon"><i data-lucide="id-card"></i></span><b>e-KYC with your NID and a selfie</b></li>
+                                <li><span class="pm-f-icon"><i data-lucide="store"></i></span><b>Made for small sellers</b></li>
                             </ul>
                         </div>
 
@@ -133,14 +130,15 @@
                             <div class="pm-config-head">
                                 <div>
                                     <div class="pm-title-row">
-                                        <h2>Set up Easy Wallet</h2>
+                                        <h2 id="ewTitle">Set up Easy Wallet</h2>
                                         <span class="status-pill muted" id="ewStatus"><span class="dot"></span>Not set up</span>
                                     </div>
                                     <p>Accept online payments in your store through Easy Wallet.</p>
+                                    <p class="pm-paused-note" id="ewPausedNote" hidden><i data-lucide="eye-off"></i>Customers won't see Easy Wallet at checkout until you turn it back on.</p>
                                 </div>
                                 <div class="pm-config-status">
                                     <button type="button" class="switch" role="switch" aria-checked="false" aria-label="Easy Wallet"
-                                        id="ewSwitch" disabled hidden onclick="toggleSwitch(this)"></button>
+                                        id="ewSwitch" disabled hidden onclick="toggleEw(this)"></button>
                                 </div>
                             </div>
                             <div id="ewFlow"></div>
@@ -224,13 +222,26 @@
         function renderEwStatus(status) {
             const pill = document.getElementById('ewStatus');
             const sw = document.getElementById('ewSwitch');
-            if (status === 'connected') setPill(pill, 'success', 'Active');
+            const connected = status === 'connected';
+            if (connected) setPill(pill, 'success', 'Active');
             else if (status === 'in_review') setPill(pill, 'warn', 'In review');
             else setPill(pill, 'muted', 'Not set up');
+            // Once the wallet is set up, the heading names it instead of asking to set it up
+            document.getElementById('ewTitle').textContent = connected ? 'Easy Wallet' : 'Set up Easy Wallet';
+            document.getElementById('ewPausedNote').hidden = true;
             // The on/off switch only makes sense once the wallet is connected
-            sw.hidden = status !== 'connected';
-            sw.disabled = status !== 'connected';
-            setSwitch(sw, status === 'connected');
+            sw.hidden = !connected;
+            sw.disabled = !connected;
+            sw.setAttribute('aria-label', 'Show Easy Wallet at checkout');
+            setSwitch(sw, connected);
+        }
+
+        // Pause or resume Easy Wallet at checkout; the wallet stays linked either way
+        function toggleEw(btn) {
+            toggleSwitch(btn);
+            const on = btn.getAttribute('aria-checked') === 'true';
+            setPill(document.getElementById('ewStatus'), on ? 'success' : 'muted', on ? 'Active' : 'Paused');
+            document.getElementById('ewPausedNote').hidden = on;
         }
 
         EasyWallet.mount(document.getElementById('ewFlow'), { variant: 'inline' });

@@ -59,15 +59,21 @@
                     <h4>Do you already have an Easy Wallet?</h4>
                 </div>
                 <div class="ew-choices">
-                    <button type="button" class="ew-choice" id="ewChooseLink" onclick="EasyWallet.chooseLink()">
+                    <button type="button" class="ew-choice tone-link" id="ewChooseLink" onclick="EasyWallet.chooseLink()">
                         <span class="ew-choice-icon"><i data-lucide="link"></i></span>
-                        <span class="ew-choice-text"><b>Yes, link my wallet</b><small>Confirm your wallet number with a code. Takes a minute.</small></span>
-                        <i data-lucide="chevron-right" class="ew-choice-arrow"></i>
+                        <span class="ew-choice-text">
+                            <b>Yes, link my wallet</b>
+                            <span class="ew-choice-meta"><i data-lucide="clock"></i>About a minute</span>
+                        </span>
+                        <span class="ew-choice-go" aria-hidden="true"><i data-lucide="arrow-right"></i></span>
                     </button>
-                    <button type="button" class="ew-choice" onclick="EasyWallet.chooseNew()">
+                    <button type="button" class="ew-choice tone-new" onclick="EasyWallet.chooseNew()">
                         <span class="ew-choice-icon"><i data-lucide="wallet"></i></span>
-                        <span class="ew-choice-text"><b>No, open a new wallet</b><small>Register with your NID and a selfie. Reviewed before it goes live.</small></span>
-                        <i data-lucide="chevron-right" class="ew-choice-arrow"></i>
+                        <span class="ew-choice-text">
+                            <b>No, open a new wallet</b>
+                            <span class="ew-choice-meta"><i data-lucide="id-card"></i>NID and a selfie</span>
+                        </span>
+                        <span class="ew-choice-go" aria-hidden="true"><i data-lucide="arrow-right"></i></span>
                     </button>
                 </div>
             </section>
@@ -250,7 +256,7 @@
                     <span class="ew-section-title flat"><i data-lucide="credit-card"></i>Do you need a card?</span>
                     <div class="ew-radios">
                         <label><input type="radio" name="ewCard" value="yes"> Yes</label>
-                        <label><input type="radio" name="ewCard" value="no" checked> No</label>
+                        <label><input type="radio" name="ewCard" value="no"> No</label>
                     </div>
                 </div>
                 -->
@@ -643,7 +649,7 @@
             document.querySelectorAll('#ew-step-form input').forEach(i => {
                 if (i.type === 'file') { i.value = ''; onUpload(i); }
                 else if (i.type === 'checkbox') i.checked = false;
-                else if (i.type === 'radio') i.checked = i.value === 'no';
+                else if (i.type === 'radio') i.checked = false;   // no default answer
                 else if (!i.readOnly || i.classList.contains('ocr')) i.value = '';
             });
             $('ewTerms').checked = false;

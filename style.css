@@ -6470,7 +6470,7 @@ body.setup-page {
 }
 
 .setup-qr-no-view {
-  display: block;
+  display: none;  /* shown once "Not Now" is picked; the question has no default */
   margin-top: 0.5rem;
 }
 
@@ -6509,6 +6509,16 @@ body.setup-page {
   margin: 0.375rem 0 0;
   font-size: 0.8125rem;
   color: #64748b;
+}
+
+.trade-license-error {
+  margin: 0.375rem 0 0;
+  font-size: 0.8125rem;
+  color: #dc2626;
+}
+
+.has-error .otp-option .radio-marker {
+  border-color: #f87171;
 }
 
 .setup-mt-2rem {

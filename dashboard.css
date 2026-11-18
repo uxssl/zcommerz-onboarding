@@ -822,44 +822,68 @@ body.modal-open { overflow: hidden; }
 .status-pill.muted { background: #f1f5f9; border: 1px solid #e2e8f0; color: var(--muted); }
 
 /* Easy Wallet: link-or-register choice, and linking an existing wallet */
-.ew-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.ew-choices { display: grid; grid-template-columns: 1fr; gap: 10px; }
 .ew-choice {
   position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 14px;
   width: 100%;
-  padding: 20px;
+  padding: 14px 16px 14px 14px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
   text-align: left;
   cursor: pointer;
-  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease, transform .15s ease;
+  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
 }
-.ew-choice:hover { border-color: var(--primary); background: #f8f9ff; box-shadow: 0 6px 16px rgba(59, 78, 176, .08); }
+.ew-choice:hover { border-color: var(--primary); box-shadow: 0 8px 20px rgba(59, 78, 176, .10); }
+.ew-choice:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59, 78, 176, .18); }
 @media (prefers-reduced-motion: no-preference) {
   .ew-choice:hover { transform: translateY(-1px); }
 }
-.ew-choice:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59, 78, 176, .15); }
 .ew-choice-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   flex-shrink: 0;
-  border-radius: 12px;
+  border-radius: 14px;
   background: #eef2ff;
   color: var(--primary);
 }
 .ew-choice-icon svg.lucide { width: 22px; height: 22px; }
-.ew-choice-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ew-choice.tone-new .ew-choice-icon { background: #e7f8f0; color: #0f8a5f; }
+.ew-choice-text { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 1; min-width: 0; }
 .ew-choice-text b { font-size: 15px; font-weight: 600; color: var(--heading); }
-.ew-choice-text small { font-size: 13px; line-height: 1.5; color: var(--muted); }
-.ew-choice-arrow { position: absolute; top: 20px; right: 18px; width: 18px; height: 18px; color: #94a3b8; transition: color .15s ease; }
-.ew-choice:hover .ew-choice-arrow { color: var(--primary); }
+.ew-choice-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  font-size: 12px;
+  font-weight: 500;
+  color: #475569;
+}
+.ew-choice-meta svg.lucide { width: 13px; height: 13px; }
+.ew-choice-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #64748b;
+  transition: background .15s ease, color .15s ease;
+}
+.ew-choice-go svg.lucide { width: 16px; height: 16px; }
+.ew-choice:hover .ew-choice-go, .ew-choice:focus-visible .ew-choice-go { background: var(--primary); color: #fff; }
 
 /* Linking progress: number → code → link */
 .ew-progress { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--muted); }
@@ -964,7 +988,7 @@ body.modal-open { overflow: hidden; }
 /* Easy Wallet flow placed inline (Payments page) instead of in a modal.
    No boxed sections here: headings and spacing separate them. */
 .ew-flow.is-inline .ew-body { padding: 0; overflow: visible; }
-.ew-flow.is-inline .ew-step { width: 100%; gap: 28px; }
+.ew-flow.is-inline .ew-step { width: 100%; gap: 20px; }
 .ew-flow.is-inline .ew-section { padding: 0; border: 0; border-radius: 0; background: none; }
 .ew-flow.is-inline #ew-step-done { max-width: 440px; margin: 24px auto 8px; align-items: center; gap: 16px; }
 @media (max-width: 480px) {
@@ -1056,7 +1080,7 @@ body.bg-soft { background: #f4f6fb; }
 
 /* Both panels share 32px padding so their top edges line up */
 .pm-gateway { display: grid; grid-template-columns: minmax(320px, 380px) 1fr; overflow: hidden; }
-.pm-gw-info { padding: 32px; background: #f8f9fd; border-right: 1px solid var(--line); }
+.pm-gw-info { padding: 24px; background: #f8f9fd; border-right: 1px solid var(--line); }
 .pm-gw-logo {
   display: inline-flex;
   align-items: center;
@@ -1069,12 +1093,12 @@ body.bg-soft { background: #f4f6fb; }
 .pm-gw-logo b { font-weight: 600; }
 .pm-gw-logo img { width: 24px; height: 24px; }
 .pm-gw-logo.ssl { padding: 0 10px; border-radius: 6px; background: #1e3a8a; color: #fff; font-size: 14px; letter-spacing: .02em; }
-.pm-gw-info > p { margin: 8px 0 0; padding-bottom: 20px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.pm-gw-info > p { margin: 6px 0 0; padding-bottom: 16px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); }
 
-.pm-features { margin: 20px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px; }
+.pm-features { margin: 16px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
 .pm-features li { display: flex; align-items: flex-start; gap: 12px; }
 .pm-features b { display: block; font-size: 14px; font-weight: 600; color: var(--heading); line-height: 1.4; }
-.pm-features small { font-size: 13px; color: var(--muted); }
+.pm-features small { font-size: 13px; line-height: 1.45; color: var(--muted); }
 .pm-f-icon {
   width: 32px;
   height: 32px;
@@ -1087,11 +1111,21 @@ body.bg-soft { background: #f4f6fb; }
   color: var(--primary);
 }
 .pm-f-icon svg.lucide { width: 16px; height: 16px; }
+/* One-line feature list (Easy Wallet), keeps the info panel no taller than the form beside it */
+.pm-features.compact { gap: 10px; }
+.pm-features.compact li { align-items: center; }
+.pm-features.compact b { font-size: 13.5px; font-weight: 500; color: var(--text); }
+.pm-features.compact .pm-f-icon { width: 28px; height: 28px; }
+.pm-features.compact .pm-f-icon svg.lucide { width: 15px; height: 15px; }
 
-.pm-gw-config { padding: 32px; min-width: 0; }
-.pm-config-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+.pm-gw-config { padding: 24px; min-width: 0; }
+.pm-config-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .pm-config-head h2 { margin: 0; font-size: 18px; font-weight: 600; color: var(--heading); }
 .pm-config-head p { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+/* Shown when a connected gateway is switched off */
+.pm-config-head .pm-paused-note { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: #b45309; }
+.pm-config-head .pm-paused-note[hidden] { display: none; }
+.pm-paused-note svg.lucide { width: 14px; height: 14px; flex-shrink: 0; }
 .pm-config-status { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 /* Holds only the on/off switch; take no space while it is hidden */
 .pm-config-status:not(:has(> :not([hidden]))) { display: none; }

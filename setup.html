@@ -298,26 +298,30 @@
                             </div>
 
                             <div class="form-field">
-                                <label>OTP preference <span class="required setup-required-star">*</span></label>
-                                <div class="otp-options-wrapper">
+                                <label id="otp-pref-label">OTP preference <span class="required setup-required-star">*</span></label>
+                                <div class="otp-options-wrapper" role="radiogroup" aria-labelledby="otp-pref-label" aria-describedby="otp-pref-error">
                                     <label class="otp-option">
-                                        <input type="radio" name="otp_pref" value="phone" checked>
+                                        <input type="radio" name="otp_pref" value="phone" onchange="clearChoiceError('otp-pref-error')">
                                         <span class="radio-marker"></span>
                                         <span class="option-label">SMS</span>
                                     </label>
                                     <label class="otp-option">
-                                        <input type="radio" name="otp_pref" value="email">
+                                        <input type="radio" name="otp_pref" value="email" onchange="clearChoiceError('otp-pref-error')">
                                         <span class="radio-marker"></span>
                                         <span class="option-label">Email</span>
                                     </label>
                                 </div>
+                                <p id="otp-pref-error" class="trade-license-error" role="alert" hidden>
+                                    Choose SMS or Email for your one-time codes.
+                                </p>
                             </div>
 
                             <div class="form-field">
-                                <label>Do you have a trade license? <span class="required setup-required-star">*</span></label>
-                                <div class="otp-options-wrapper">
+                                <label id="trade-license-label">Do you have a trade license? <span class="required setup-required-star">*</span></label>
+                                <!-- No default: a wrong answer sends the merchant to the wrong gateway -->
+                                <div class="otp-options-wrapper" role="radiogroup" aria-labelledby="trade-license-label" aria-describedby="trade-license-error">
                                     <label class="otp-option">
-                                        <input type="radio" name="trade_license" value="yes" checked
+                                        <input type="radio" name="trade_license" value="yes"
                                             onchange="setTradeLicense('yes')">
                                         <span class="radio-marker"></span>
                                         <span class="option-label">Yes</span>
@@ -329,6 +333,9 @@
                                         <span class="option-label">No</span>
                                     </label>
                                 </div>
+                                <p id="trade-license-error" class="trade-license-error" role="alert" hidden>
+                                    Choose Yes or No. This decides how you'll accept online payments.
+                                </p>
                                 <p id="trade-license-hint" class="trade-license-hint" hidden>
                                     No problem — you can still accept online payments through Easy Wallet.
                                 </p>
@@ -352,7 +359,7 @@
                         <div class="wizard-footer">
                             <button class="btn btn-outline setup-btn-min-width"
                                 onclick="goToStep('intro')">Back</button>
-                            <button class="btn btn-primary setup-btn-min-width" onclick="goToStep(2)">Continue</button>
+                            <button class="btn btn-primary setup-btn-min-width" onclick="continueFromIdentity()">Continue</button>
                         </div>
                     </div>
                 </div>
@@ -471,9 +478,9 @@
                                 </div>
                             </div>
 
-                            <div class="otp-options-wrapper">
+                            <div class="otp-options-wrapper" role="radiogroup" aria-label="Bangla QR" aria-describedby="qr-option-error">
                                 <label class="otp-option">
-                                    <input type="radio" name="qr_option" value="no" checked
+                                    <input type="radio" name="qr_option" value="no"
                                         onchange="toggleQrOption('no')">
                                     <span class="radio-marker"></span>
                                     <span class="option-label">Not Now</span>
@@ -484,6 +491,9 @@
                                     <span class="option-label">Enable Bangla QR</span>
                                 </label>
                             </div>
+                            <p id="qr-option-error" class="trade-license-error" role="alert" hidden>
+                                Choose Enable Bangla QR or Not Now.
+                            </p>
 
                             <!-- Hidden Content for Yes -->
                             <div id="qr-yes-content" class="setup-qr-yes-view">
@@ -571,7 +581,7 @@
 
                         <div class="wizard-footer">
                             <button class="btn btn-outline setup-btn-min-width" onclick="goToStep(2)">Back</button>
-                            <button class="btn btn-primary setup-btn-min-width" onclick="goToStep(4)">Continue</button>
+                            <button class="btn btn-primary setup-btn-min-width" onclick="continueFromPayment()">Continue</button>
                         </div>
                     </div>
                 </div>
@@ -899,6 +909,7 @@
         }
 
         function toggleQrOption(type) {
+            clearChoiceError('qr-option-error');
             const contentYes = document.getElementById('qr-yes-content');
             const contentNo = document.getElementById('qr-no-content');
 
@@ -914,8 +925,46 @@
 
         // Trade license decides the payment options:
         // yes → Bangla QR + SSLCOMMERZ (regular flow); no → CashBaba only, no Bangla QR.
+        // Radio questions have no default answer, so each one must be picked before moving on.
+        // Returns true when the group has an answer; otherwise shows its error.
+        function requireChoice(name, errorId) {
+            const picked = !!document.querySelector(`input[name="${name}"]:checked`);
+            const error = document.getElementById(errorId);
+            error.hidden = picked;
+            error.closest('.form-field, .payment-group-box').classList.toggle('has-error', !picked);
+            return picked;
+        }
+
+        function clearChoiceError(errorId) {
+            const error = document.getElementById(errorId);
+            if (!error) return;
+            error.hidden = true;
+            error.closest('.form-field, .payment-group-box').classList.remove('has-error');
+        }
+
+        // Check every group, then scroll to the first unanswered one
+        function continueIfAnswered(groups, nextStep) {
+            const missing = groups.filter(([name, errorId]) => !requireChoice(name, errorId));
+            if (!missing.length) return goToStep(nextStep);
+            const [name, errorId] = missing[0];
+            document.getElementById(errorId).closest('.form-field, .payment-group-box')
+                .scrollIntoView({ behavior: 'smooth', block: 'center' });
+            document.querySelector(`input[name="${name}"]`).focus({ preventScroll: true });
+        }
+
+        function continueFromIdentity() {
+            continueIfAnswered([['otp_pref', 'otp-pref-error'], ['trade_license', 'trade-license-error']], 2);
+        }
+
+        // Bangla QR is asked only when the merchant has a trade license
+        function continueFromPayment() {
+            const qrShown = !document.getElementById('bangla-qr-section').hidden;
+            continueIfAnswered(qrShown ? [['qr_option', 'qr-option-error']] : [], 4);
+        }
+
         function setTradeLicense(value) {
             const hasLicense = value === 'yes';
+            clearChoiceError('trade-license-error');
             const toggle = (id, show) => {
                 const el = document.getElementById(id);
                 if (el) el.hidden = !show;
@@ -1074,7 +1123,7 @@
 
                 // Trade license decides Easy Wallet vs SSLCOMMERZ on the dashboard
                 const license = document.querySelector('input[name="trade_license"]:checked');
-                app.state.store.hasTradeLicense = !license || license.value === 'yes';
+                if (license) app.state.store.hasTradeLicense = license.value === 'yes';
                 if (storeUrl) {
                     if (storeUrl.includes('.')) app.state.store.domain = storeUrl;
                     else app.state.store.domain = storeUrl + '.zcommerz.com';
