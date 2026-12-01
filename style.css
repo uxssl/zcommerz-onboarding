@@ -4491,7 +4491,6 @@ input:checked + .slider-small:before {
 .courier-card:has(input:checked) {
   border-color: var(--primary);
   background: #f0f7ff;
-  box-shadow: 0 0 0 2px rgba(10, 102, 194, 0.1);
 }
 
 .courier-content {
@@ -6593,10 +6592,9 @@ body.setup-page {
   font-weight: 500;
 }
 
-/* Selected: an even 2px edge all round (1px border + 1px ring) and a light blue fill */
+/* Selected: a 1px blue border and a light blue fill */
 .license-choice input:checked + .license-choice-body {
   border-color: var(--primary);
-  box-shadow: 0 0 0 1px var(--primary);
   background: #f3f8fd;
 }
 
@@ -6660,23 +6658,47 @@ body.setup-page {
   height: 0;
 }
 
-.pay-check {
+/* One checkbox look across the setup page: an 18px square with slightly rounded corners,
+   blue with a white tick when on. Used by payment channels, courier cards and the terms checkboxes. */
+.pay-check,
+.setup-page .courier-card .check-circle,
+.setup-page .checkbox-label input[type="checkbox"] {
   position: relative;
   width: 18px;
   height: 18px;
   flex-shrink: 0;
+  margin: 0;
   border: 1.5px solid #cbd5e1;
   border-radius: 5px;
   background: #fff;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.pay-channel input:checked ~ .pay-check {
+.setup-page .courier-card .check-circle {
+  margin-left: auto;
+}
+
+.setup-page .courier-card .check-circle i {
+  display: none;
+}
+
+.setup-page .checkbox-label input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  margin-top: 0.15rem;
+  cursor: pointer;
+}
+
+.pay-channel input:checked ~ .pay-check,
+.setup-page .courier-card input:checked ~ .courier-content .check-circle,
+.setup-page .checkbox-label input[type="checkbox"]:checked {
   border-color: var(--primary);
   background: var(--primary);
 }
 
-.pay-channel input:checked ~ .pay-check::after {
+.pay-channel input:checked ~ .pay-check::after,
+.setup-page .courier-card input:checked ~ .courier-content .check-circle::after,
+.setup-page .checkbox-label input[type="checkbox"]:checked::after {
   content: "";
   position: absolute;
   left: 4.5px;
@@ -6688,7 +6710,9 @@ body.setup-page {
   transform: rotate(45deg);
 }
 
-.pay-channel input:focus-visible ~ .pay-check {
+.pay-channel input:focus-visible ~ .pay-check,
+.setup-page .courier-card input:focus-visible ~ .courier-content .check-circle,
+.setup-page .checkbox-label input[type="checkbox"]:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
