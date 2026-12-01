@@ -161,6 +161,24 @@
         </div>
     </div>
 
+    <!-- Shown once after "Submit application" (new Easy Wallet): the team reviews it next -->
+    <div class="ew-overlay" id="ewReviewModal" hidden>
+        <div class="pm-success" role="dialog" aria-modal="true" aria-labelledby="ewReviewTitle" aria-describedby="ewReviewText">
+            <button type="button" class="pm-success-close" onclick="closeReviewModal()" aria-label="Close">
+                <i data-lucide="x"></i></button>
+            <span class="pm-success-icon"><i data-lucide="check"></i></span>
+            <h2 id="ewReviewTitle">Application submitted</h2>
+            <p id="ewReviewText">Our team is reviewing your Easy Wallet application. We'll let you know as soon as it's approved.</p>
+            <ol class="pm-steps" aria-label="What happens next">
+                <li class="done"><span class="n"><i data-lucide="check"></i></span>Submitted</li>
+                <li class="current" aria-current="step"><span class="n">2</span>Team review</li>
+                <li><span class="n">3</span>Set wallet PIN</li>
+            </ol>
+            <p class="pm-success-note">You can keep setting up your store in the meantime.</p>
+            <button type="button" class="pm-btn-primary pm-success-btn" id="ewReviewOk" onclick="closeReviewModal()">Got it</button>
+        </div>
+    </div>
+
     <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
     <script src="app-core.js"></script>
     <script src="dash-shell.js"></script>
@@ -275,6 +293,27 @@
             });
         }
 
+        // ---- "Application submitted" modal ----
+        function openReviewModal() {
+            const modal = document.getElementById('ewReviewModal');
+            modal.hidden = false;
+            if (window.lucide) lucide.createIcons({ attrs: { 'stroke-width': 1.75 } });
+            document.getElementById('ewReviewOk').focus();
+        }
+
+        // Closing shows the wallet's own status (in review) just below the setup summary
+        function closeReviewModal() {
+            const modal = document.getElementById('ewReviewModal');
+            if (modal.hidden) return;
+            modal.hidden = true;
+            goToWallet();
+        }
+
+        document.getElementById('ewReviewModal').addEventListener('click', e => {
+            if (e.target.id === 'ewReviewModal') closeReviewModal();
+        });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeReviewModal(); });
+
         function goToWallet() {
             const section = document.getElementById('ewWalletSlot');
             section.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -293,6 +332,8 @@
         EasyWallet.start({ focus: false });
         renderEwStatus(EasyWallet.status());
         window.addEventListener('easywallet:status', e => renderEwStatus(e.detail));
+        // A new wallet application was just submitted: say what happens next
+        window.addEventListener('easywallet:status', e => { if (e.detail === 'in_review') openReviewModal(); });
 
         // Uses the setup answer (?license=yes|no overrides it). Opened without going through setup,
         // the page defaults to Easy Wallet for the demo.
