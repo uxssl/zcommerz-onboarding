@@ -272,6 +272,22 @@
                             </div>
 
                             <div class="form-field">
+                                <label for="setup-address">Business address <span class="required setup-required-star">*</span></label>
+                                <div class="input-icon-wrapper">
+                                    <i class="fa-solid fa-location-dot input-icon"></i>
+                                    <input type="text" id="setup-address" autocomplete="street-address" required
+                                        aria-required="true" aria-describedby="address-error"
+                                        placeholder="e.g. House 12, Road 5, Dhanmondi, Dhaka"
+                                        oninput="clearChoiceError('address-error')">
+                                </div>
+                                <p id="address-error" class="trade-license-error" role="alert" hidden>
+                                    Enter your business address.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="form-row-three">
+                            <div class="form-field">
                                 <label>Store URL <span class="label-note">(Auto-generated)</span>
                                     <span class="has-tooltip"
                                         data-tooltip="You can set up your custom domain later from the dashboard">
@@ -284,9 +300,7 @@
                                         placeholder="your-brand">
                                 </div>
                             </div>
-                        </div>
 
-                        <div class="form-row-three">
                             <div class="form-field">
                                 <label>Brand logo</label>
                                 <label class="compact-upload-box" for="logo-upload">
@@ -313,31 +327,6 @@
                                 </div>
                                 <p id="otp-pref-error" class="trade-license-error" role="alert" hidden>
                                     Choose SMS or Email for your one-time codes.
-                                </p>
-                            </div>
-
-                            <div class="form-field">
-                                <label id="trade-license-label">Do you have a trade license? <span class="required setup-required-star">*</span></label>
-                                <!-- No default: a wrong answer sends the merchant to the wrong gateway -->
-                                <div class="otp-options-wrapper" role="radiogroup" aria-labelledby="trade-license-label" aria-describedby="trade-license-error">
-                                    <label class="otp-option">
-                                        <input type="radio" name="trade_license" value="yes"
-                                            onchange="setTradeLicense('yes')">
-                                        <span class="radio-marker"></span>
-                                        <span class="option-label">Yes</span>
-                                    </label>
-                                    <label class="otp-option">
-                                        <input type="radio" name="trade_license" value="no"
-                                            onchange="setTradeLicense('no')">
-                                        <span class="radio-marker"></span>
-                                        <span class="option-label">No</span>
-                                    </label>
-                                </div>
-                                <p id="trade-license-error" class="trade-license-error" role="alert" hidden>
-                                    Choose Yes or No. This decides how you'll accept online payments.
-                                </p>
-                                <p id="trade-license-hint" class="trade-license-hint" hidden>
-                                    No problem — you can still accept online payments through Easy Wallet.
                                 </p>
                             </div>
                         </div>
@@ -456,127 +445,87 @@
 
                     <div class="credit-card-form">
 
-                        <!-- Bangla QR Section (hidden when merchant has no trade license) -->
-                        <div class="payment-group-box" id="bangla-qr-section">
-                            <div class="payment-header">
-                                <div class="payment-icon-bg setup-payment-icon-bg">
-                                    <img src="https://images.seeklogo.com/logo-png/61/2/bangla-qr-logo-png_seeklogo-616302.png"
-                                        alt="Bangla QR" class="setup-payment-img">
-                                </div>
-                                <div>
-                                    <h3 class="payment-title">Bangla QR Integration</h3>
-                                    <p class="payment-subtitle setup-payment-subtitle">Bangla QR is a
-                                        QR-based solution provided by the central bank that enables digital payments
-                                        across all
-                                        Bangla QR-enabled apps.
-                                        <a href="https://sslcommerz.com/bangla-qr/" target="_blank"
-                                            class="setup-payment-details-link">See
-                                            details <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                                        </a>
-                                    </p>
+                        <!-- Trade license decides which payment options show below.
+                             No default: a wrong answer sends the merchant to the wrong gateway. -->
+                        <section class="license-question" id="trade-license-section">
+                            <h3 class="subsection-title license-question-title" id="trade-license-label">Do you have a trade license? <span class="required setup-required-star">*</span></h3>
+                            <p class="section-note">Your answer determines the available payment options.</p>
 
-                                </div>
-                            </div>
-
-                            <div class="otp-options-wrapper" role="radiogroup" aria-label="Bangla QR" aria-describedby="qr-option-error">
-                                <label class="otp-option">
-                                    <input type="radio" name="qr_option" value="no"
-                                        onchange="toggleQrOption('no')">
-                                    <span class="radio-marker"></span>
-                                    <span class="option-label">Not Now</span>
+                            <div class="license-choices" role="radiogroup" aria-labelledby="trade-license-label" aria-describedby="trade-license-error">
+                                <label class="license-choice">
+                                    <input type="radio" name="trade_license" value="yes"
+                                        onchange="setTradeLicense('yes')">
+                                    <span class="license-choice-body">
+                                        <span class="license-choice-icon"><i class="fa-regular fa-file-lines"></i></span>
+                                        <span class="license-choice-text">
+                                            <span class="license-choice-title"><b>Yes, I have one</b><span class="license-chip">Accept cards, net banking &amp; MFS</span></span>
+                                            <span class="license-choice-desc">Get paid through SSLCOMMERZ</span>
+                                        </span>
+                                        <span class="radio-marker"></span>
+                                    </span>
                                 </label>
-                                <label class="otp-option">
-                                    <input type="radio" name="qr_option" value="yes" onchange="toggleQrOption('yes')">
-                                    <span class="radio-marker"></span>
-                                    <span class="option-label">Enable Bangla QR</span>
+                                <label class="license-choice">
+                                    <input type="radio" name="trade_license" value="no"
+                                        onchange="setTradeLicense('no')">
+                                    <span class="license-choice-body">
+                                        <span class="license-choice-icon"><i class="fa-solid fa-wallet"></i></span>
+                                        <span class="license-choice-text">
+                                            <span class="license-choice-title"><b>No, not yet</b><span class="license-chip">Start with just your NID</span></span>
+                                            <span class="license-choice-desc">Get paid through Easy Wallet</span>
+                                        </span>
+                                        <span class="radio-marker"></span>
+                                    </span>
                                 </label>
                             </div>
-                            <p id="qr-option-error" class="trade-license-error" role="alert" hidden>
-                                Choose Enable Bangla QR or Not Now.
+                            <p id="trade-license-error" class="trade-license-error" role="alert" hidden>
+                                Choose one to see your payment options.
                             </p>
+                        </section>
 
-                            <!-- Hidden Content for Yes -->
-                            <div id="qr-yes-content" class="setup-qr-yes-view">
-                                <div class="form-row">
-                                    <div class="form-field">
-                                        <!-- <label>Merchant ID</label> -->
-                                        <input type="text" placeholder="Enter your Bangla QR Merchant ID"
-                                            style="height: 42px;">
-                                    </div>
-                                    <div class="upload-box-small"
-                                        style="justify-content: center; height: 42px; flex-direction: row;">
-                                        <i class="fa-solid fa-cloud-arrow-up"></i>
-                                        <span>Upload QR Image</span>
-                                    </div>
-                                </div>
-                            </div>
+                        <!-- Shown once the trade license question is answered -->
+                        <div id="payment-options" hidden>
+                            <h3 class="subsection-title" id="channels-title">Payment Channels</h3>
+                            <p class="section-note">Select the payment methods you want to offer your customers.</p>
 
-                            <!-- Hidden Content for No (Request) -->
-                            <div id="qr-no-content" class="setup-qr-no-view">
-                                <div class="info-alert">
-                                    <i class="fa-solid fa-lightbulb"></i>
-                                    <p class="mb-0">
-                                        <a href="#." class="setup-qr-request-link" style="height: 42px;"> Request Bangla
-                                            QR now <i class="fa-solid fa-arrow-up-right-from-square"
-                                                class="setup-payment-arrow-icon"></i> </a>
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Manual Channels -->
-                        <h3 class="subsection-title" id="channels-title">Additional Channels</h3>
-
-                        <div class="channel-list">
-                            <!-- SSLCOMMERZ: shown when merchant has a trade license -->
-                            <label class="channel-item" id="channel-sslcommerz">
-                                <div class="channel-left">
-                                    <img src="assets/images/favicon.png" alt="" width="24px">
-                                    <div>
-                                        <h4>SSLCOMMERZ Gateway</h4>
-                                        <p>Accept cards, net banking & MFS.
+                            <div class="pay-channels">
+                                <!-- SSLCOMMERZ: shown when merchant has a trade license -->
+                                <label class="pay-channel" id="channel-sslcommerz">
+                                    <input type="checkbox" checked>
+                                    <span class="pay-channel-icon"><img src="assets/images/favicon.png" alt=""></span>
+                                    <span class="pay-channel-text">
+                                        <b>SSLCOMMERZ Gateway</b>
+                                        <span>Accept cards, net banking &amp; MFS.
+                                            <!-- Opens the installation charges -->
                                             <a href="#" onclick="event.preventDefault(); showGatewayDetails()"
-                                                class="setup-payment-details-link">
+                                                class="setup-payment-details-link pay-details-link">
                                                 See details <i class="fa-solid fa-arrow-up-right-from-square"></i>
                                             </a>
-                                        </p>
+                                        </span>
+                                    </span>
+                                    <span class="pay-check" aria-hidden="true"></span>
+                                </label>
 
-                                    </div>
-                                </div>
-                                <div class="switch-small">
+                                <!-- Easy Wallet: replaces SSLCOMMERZ when merchant has no trade license -->
+                                <label class="pay-channel" id="channel-cashbaba" hidden>
                                     <input type="checkbox" checked>
-                                    <span class="slider-small round"></span>
-                                </div>
-                            </label>
+                                    <span class="pay-channel-icon"><img src="assets/images/cashbaba-icon.svg" alt=""></span>
+                                    <span class="pay-channel-text">
+                                        <b>Easy Wallet</b>
+                                        <span>Accept online payments without a trade license.</span>
+                                    </span>
+                                    <span class="pay-check" aria-hidden="true"></span>
+                                </label>
 
-                            <!-- CashBaba: replaces SSLCOMMERZ when merchant has no trade license -->
-                            <label class="channel-item" id="channel-cashbaba" hidden>
-                                <div class="channel-left">
-                                    <img src="assets/images/cashbaba-icon.svg" alt="" width="24px">
-                                    <div>
-                                        <h4>Easy Wallet</h4>
-                                        <p>Accept online payments without a trade license.</p>
-                                    </div>
-                                </div>
-                                <div class="switch-small">
-                                    <input type="checkbox" checked>
-                                    <span class="slider-small round"></span>
-                                </div>
-                            </label>
-
-                            <label class="channel-item">
-                                <div class="channel-left">
-                                    <i class="fa-solid fa-money-bill-wave channel-icon"></i>
-                                    <div>
-                                        <h4>Cash on Delivery</h4>
-                                        <p>Collect cash upon product delivery</p>
-                                    </div>
-                                </div>
-                                <div class="switch-small">
+                                <label class="pay-channel">
                                     <input type="checkbox">
-                                    <span class="slider-small round"></span>
-                                </div>
-                            </label>
+                                    <span class="pay-channel-icon"><i class="fa-solid fa-money-bill-wave"></i></span>
+                                    <span class="pay-channel-text">
+                                        <b>Cash on Delivery</b>
+                                        <span>Collect cash upon product delivery.</span>
+                                    </span>
+                                    <span class="pay-check" aria-hidden="true"></span>
+                                </label>
+                            </div>
                         </div>
 
                         <div class="wizard-footer">
@@ -908,30 +857,15 @@
             }
         }
 
-        function toggleQrOption(type) {
-            clearChoiceError('qr-option-error');
-            const contentYes = document.getElementById('qr-yes-content');
-            const contentNo = document.getElementById('qr-no-content');
-
-            if (type === 'yes') {
-                contentYes.style.display = 'block';
-                contentNo.style.display = 'none';
-            } else {
-                contentNo.style.display = 'block';
-                contentYes.style.display = 'none';
-            }
-        }
-
-
         // Trade license decides the payment options:
-        // yes → Bangla QR + SSLCOMMERZ (regular flow); no → CashBaba only, no Bangla QR.
+        // yes → SSLCOMMERZ (regular flow); no → Easy Wallet.
         // Radio questions have no default answer, so each one must be picked before moving on.
         // Returns true when the group has an answer; otherwise shows its error.
         function requireChoice(name, errorId) {
             const picked = !!document.querySelector(`input[name="${name}"]:checked`);
             const error = document.getElementById(errorId);
             error.hidden = picked;
-            error.closest('.form-field, .payment-group-box').classList.toggle('has-error', !picked);
+            error.closest('.form-field, .payment-group-box, .license-question').classList.toggle('has-error', !picked);
             return picked;
         }
 
@@ -939,7 +873,7 @@
             const error = document.getElementById(errorId);
             if (!error) return;
             error.hidden = true;
-            error.closest('.form-field, .payment-group-box').classList.remove('has-error');
+            error.closest('.form-field, .payment-group-box, .license-question').classList.remove('has-error');
         }
 
         // Check every group, then scroll to the first unanswered one
@@ -947,19 +881,32 @@
             const missing = groups.filter(([name, errorId]) => !requireChoice(name, errorId));
             if (!missing.length) return goToStep(nextStep);
             const [name, errorId] = missing[0];
-            document.getElementById(errorId).closest('.form-field, .payment-group-box')
+            document.getElementById(errorId).closest('.form-field, .payment-group-box, .license-question')
                 .scrollIntoView({ behavior: 'smooth', block: 'center' });
             document.querySelector(`input[name="${name}"]`).focus({ preventScroll: true });
         }
 
-        function continueFromIdentity() {
-            continueIfAnswered([['otp_pref', 'otp-pref-error'], ['trade_license', 'trade-license-error']], 2);
+        // Returns true when the text field is filled in; otherwise shows its error
+        function requireText(inputId, errorId) {
+            const filled = document.getElementById(inputId).value.trim() !== '';
+            const error = document.getElementById(errorId);
+            error.hidden = filled;
+            error.closest('.form-field').classList.toggle('has-error', !filled);
+            return filled;
         }
 
-        // Bangla QR is asked only when the merchant has a trade license
+        function continueFromIdentity() {
+            const choices = [['otp_pref', 'otp-pref-error']];
+            if (requireText('setup-address', 'address-error')) return continueIfAnswered(choices, 2);
+            // Flag the unanswered question too, so every error shows at once
+            choices.forEach(([name, errorId]) => requireChoice(name, errorId));
+            const address = document.getElementById('setup-address');
+            address.closest('.form-field').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            address.focus({ preventScroll: true });
+        }
+
         function continueFromPayment() {
-            const qrShown = !document.getElementById('bangla-qr-section').hidden;
-            continueIfAnswered(qrShown ? [['qr_option', 'qr-option-error']] : [], 4);
+            continueIfAnswered([['trade_license', 'trade-license-error']], 4);
         }
 
         function setTradeLicense(value) {
@@ -970,13 +917,9 @@
                 if (el) el.hidden = !show;
             };
 
-            toggle('trade-license-hint', !hasLicense);
-            toggle('bangla-qr-section', hasLicense);
+            toggle('payment-options', true);
             toggle('channel-sslcommerz', hasLicense);
             toggle('channel-cashbaba', !hasLicense);
-
-            const title = document.getElementById('channels-title');
-            if (title) title.textContent = hasLicense ? 'Additional Channels' : 'Payment Channels';
         }
 
         // --- New Pricing Logic ---
@@ -1107,6 +1050,7 @@
             const phone = document.getElementById('setup-phone').value.replace(/\D/g, '').slice(-11);
             const storeName = document.getElementById('storeNameInput').value;
             const storeUrl = document.getElementById('storeUrlInput').value;
+            const address = document.getElementById('setup-address').value.trim();
 
             // Save to App State
             if (window.ZCommerz) {
@@ -1120,6 +1064,7 @@
 
                 // Update Store
                 if (storeName) app.state.store.name = storeName;
+                if (address) app.state.store.address = address;
 
                 // Trade license decides Easy Wallet vs SSLCOMMERZ on the dashboard
                 const license = document.querySelector('input[name="trade_license"]:checked');
