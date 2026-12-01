@@ -823,7 +823,7 @@ body.modal-open { overflow: hidden; }
 
 /* Easy Wallet: link-or-register choice, and linking an existing wallet */
 /* Two cards side by side; stacks on its own when the space is too narrow */
-.ew-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.ew-choices { display: flex; flex-direction: column; gap: 12px; }
 .ew-choice {
   position: relative;
   display: flex;
