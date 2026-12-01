@@ -61,11 +61,15 @@
         card: { label: 'Card', sub: 'Visa, Mastercard, Amex · via SSLCOMMERZ', icon: 'card' }
     };
 
-    // Where Bank transfer sends money. Prototype: one saved account, shown masked only.
-    // Assumption: the merchant's settlement account comes from their ZCOMMERZ / Easy Wallet profile.
+    // Bank transfer beneficiaries (saved bank accounts). Prototype: one saved account; new ones are
+    // added with the wallet PIN. Only the last 4 digits are kept, so a full account number never
+    // stays in memory or shows on screen after it's saved.
+    // Assumption: Easy Wallet allows transfers only to accounts in the merchant's or business's name.
     const BANKS = {
         city: { name: 'City Bank', sub: 'Urban Trends · A/C ••••4521' }
     };
+    const BANK_LIST = ['BRAC Bank', 'City Bank', 'Dutch-Bangla Bank', 'Eastern Bank', 'Islami Bank Bangladesh',
+        'Mutual Trust Bank', 'Prime Bank', 'Sonali Bank'];
     const TRANSFER_MIN = 100;
 
     // ---------- demo start state ----------
@@ -349,8 +353,9 @@
     // --- Bank transfer: wallet balance → the merchant's bank account ---
     VIEWS.transfer = () => ({
         title: 'Bank transfer', back: true,
+        // In the header, where "Secured" usually is
+        headRight: `<button type="button" class="hd-action" data-act="add-beneficiary">${icon('user-plus')}Add beneficiary</button>`,
         body: `<div class="stack">
-            <div class="balance-strip"><span>${IC.wallet}Available balance</span><b>${tk(S.balance)}</b></div>
             <div class="card amount-box">
                 <label for="amount">How much do you want to send?</label>
                 <div><span class="amount-field"><span>৳</span>
@@ -359,10 +364,11 @@
                     `<button type="button" class="chip${String(v) === S.transfer.amount ? ' on' : ''}" data-act="chip" data-v="${v}">${tk0(v)}</button>`).join('')}
                     <button type="button" class="chip${String(S.balance) === S.transfer.amount ? ' on' : ''}" data-act="chip" data-v="${S.balance}">All</button></div>
                 ${errorLine('amountMsg', true)}
-                <div class="limit-note">Free · usually arrives within 1 working day</div>
+                <div class="limit-note">Balance <b>${tk(S.balance)}</b> · Free · arrives within 1 working day</div>
             </div>
             <div>
                 <h2 class="section-title" id="acctLabel">Send to</h2>
+                ${S.benNote ? `<div class="toast" style="margin-bottom:8px">${icon('circle-check')}<span>${esc(S.benNote)}</span></div>` : ''}
                 <div class="choices" role="radiogroup" aria-labelledby="acctLabel">
                     ${Object.entries(BANKS).map(([k, b]) => choice('acct', k, b.name, b.sub, IC.bank, S.transfer.account === k)).join('')}
                 </div>
@@ -371,6 +377,29 @@
         </div>`,
         foot: `<button type="button" class="btn btn-primary block" data-act="transfer-continue">Continue</button>`
     });
+
+    VIEWS.beneficiary = () => {
+        const f = S.benForm;
+        return {
+            title: 'Add beneficiary', back: true,
+            body: `<div class="stack">
+                <div class="step-head"><h2>Add a bank account</h2>
+                    <p>Use an account in your or your business's name. You'll confirm it with your wallet PIN.</p></div>
+                <div class="field"><label for="benBank">Bank</label>
+                    <select id="benBank" class="input" data-field="bank">
+                        <option value="" disabled${f.bank ? '' : ' selected'}>Choose a bank</option>
+                        ${BANK_LIST.map(b => `<option${f.bank === b ? ' selected' : ''}>${esc(b)}</option>`).join('')}
+                    </select>${errorLine('benBankMsg')}</div>
+                <div class="field"><label for="benName">Account name</label>
+                    <input id="benName" class="input" data-field="name" autocomplete="off" placeholder="As written on the account"
+                        value="${esc(f.name)}">${errorLine('benNameMsg')}</div>
+                <div class="field"><label for="benAcct">Account number</label>
+                    <input id="benAcct" class="input" data-field="acct" inputmode="numeric" autocomplete="off" placeholder="10 to 17 digits"
+                        value="${esc(f.acct)}">${errorLine('benAcctMsg')}</div>
+            </div>`,
+            foot: `<button type="button" class="btn btn-primary block" data-act="beneficiary-save">${icon('lock')}Save with PIN</button>`
+        };
+    };
 
     VIEWS['transfer-success'] = () => {
         const t = S.lastTransfer;
@@ -641,9 +670,9 @@
         openSheet(`${sheetHead(`<span class="brand-line">${logo}Easy Wallet</span>`)}
             <div class="stack">
                 <div class="step-head center"><h2 id="payPinLabel">Enter your wallet PIN</h2>
-                    <p>Approve ${tk(ctx.amount)} to ${esc(ctx.to)}</p></div>
+                    <p>${ctx.kind === 'beneficiary' ? esc(ctx.text) : `Approve ${tk(ctx.amount)} to ${esc(ctx.to)}`}</p></div>
                 <div>${pinBoxes('payPin', 'payPinLabel', true)}${errorLine('payPinMsg', true)}</div>
-                <button type="button" class="btn btn-primary block" id="payPinBtn" data-act="pin-approve" disabled>${ctx.kind === 'transfer' ? 'Approve transfer' : 'Approve payment'}</button>
+                <button type="button" class="btn btn-primary block" id="payPinBtn" data-act="pin-approve" disabled>${{ transfer: 'Approve transfer', beneficiary: 'Save beneficiary' }[ctx.kind] || 'Approve payment'}</button>
                 <div style="text-align:center;margin-top:-8px"><button type="button" class="btn-text" data-act="reset-pin">Forgot PIN?</button></div>
                 <div class="secure">${icon('lock')}ZCOMMERZ never sees your PIN</div>
             </div>`, {
@@ -688,7 +717,7 @@
                 <p>A wrong PIN was entered ${MAX_PIN_TRIES} times, so the wallet was locked to keep your money safe.</p>
             </div>
             <div class="stack" style="margin-top:18px;gap:4px">
-                ${S._pinCtx && S._pinCtx.kind === 'transfer'
+                ${S._pinCtx && S._pinCtx.kind !== 'pay'
                     ? '<button type="button" class="btn btn-primary block" data-act="home">Back to wallet</button>'
                     : '<button type="button" class="btn btn-primary block" data-act="pay-by-gateway">Pay with card or mobile banking</button>'}
                 <button type="button" class="btn-text" data-act="reset-pin">Reset PIN</button>
@@ -844,7 +873,7 @@
         retry: () => { S.payMethod = ''; go('pay', { replace: true }); },
         'home-paid': () => home(S.lastPay.method === 'wallet'
             ? `${tk(S.lastPay.amount)} paid · balance left ${tk(S.balance)}` : `${tk(S.lastPay.amount)} paid via SSLCOMMERZ`),
-        transfer: () => { closeSheet(); S.transfer = { amount: '', account: '' }; go('transfer'); },
+        transfer: () => { closeSheet(); S.transfer = { amount: '', account: '' }; S.benNote = ''; go('transfer'); },
         'transfer-continue': () => {
             const amt = Number(S.transfer.amount);
             let ok = true;
@@ -853,6 +882,28 @@
             else if (amt > S.balance) { setMsg('amountMsg', `You have ${tk(S.balance)} in your wallet.`); ok = false; }
             if (!S.transfer.account) { setMsg('acctMsg', 'Choose the bank account to send to.'); ok = false; }
             if (ok) transferConfirmSheet();
+        },
+        'add-beneficiary': () => { S.benForm = { bank: '', name: '', acct: '' }; S.benNote = ''; go('beneficiary'); },
+        'beneficiary-save': () => {
+            const f = S.benForm;
+            const checks = [
+                ['benBankMsg', !f.bank, 'Choose a bank.'],
+                ['benNameMsg', f.name.trim().length < 3, 'Enter the name on the account.'],
+                ['benAcctMsg', !/^\d{10,17}$/.test(f.acct), 'Enter a 10 to 17 digit account number.']
+            ];
+            checks.forEach(([id, bad, msg]) => setMsg(id, bad ? msg : ''));
+            const firstBad = checks.find(c => c[1]);
+            if (firstBad) { $(firstBad[0].replace('Msg', '')).focus(); return; }
+            const last4 = f.acct.slice(-4);
+            pinSheet({ kind: 'beneficiary', to: f.bank, text: `Save ${f.bank} · A/C ••••${last4} as a beneficiary`, onApproved: () => {
+                const key = 'b' + Date.now();
+                BANKS[key] = { name: f.bank, sub: `${f.name.trim()} · A/C ••••${last4}` };
+                S.benForm = null;                 // drop the full account number
+                S.transfer.account = key;
+                S.benNote = 'Beneficiary added. It\'s selected for this transfer.';
+                emit('beneficiary_added');
+                back();
+            } });
         },
         'transfer-pin': () => {
             const amt = Number(S.transfer.amount), bank = BANKS[S.transfer.account];
@@ -890,6 +941,17 @@
         if (t.name === 'acct') { S.transfer.account = t.value; markChoice(t); setMsg('acctMsg', ''); }
         if (t.name === 'pm') { S.payMethod = t.value; markChoice(t); setMsg('pmMsg', ''); }
     });
+    // Beneficiary form: keep what's typed across re-renders; numbers stay digits only
+    function benField(t) {
+        if (!t.dataset.field || !S.benForm) return;
+        if (t.dataset.field === 'acct') t.value = t.value.replace(/\D/g, '').slice(0, 17);
+        S.benForm[t.dataset.field] = t.value;
+        const msg = t.parentElement.querySelector('.field-error');
+        if (msg) setMsg(msg.id, '');
+    }
+    document.addEventListener('input', e => benField(e.target));
+    document.addEventListener('change', e => benField(e.target));
+
     document.addEventListener('input', e => {
         if (e.target.id !== 'amount') return;
         e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
@@ -909,7 +971,7 @@
             : `<span class="hd-logo">${logo}</span>`;
         app.innerHTML = `<div class="frame">
             <header class="hd"><div class="inner">${left}<h1>${esc(v.title)}</h1>
-                <span class="hd-secure">${icon('shield-check')}Secured</span></div></header>
+                ${v.headRight || `<span class="hd-secure">${icon('shield-check')}Secured</span>`}</div></header>
             <div class="bd${v.center ? ' center' : ''}"><div class="inner">${v.body}</div></div>
             ${v.foot ? `<footer class="ft"><div class="inner">${v.foot}</div></footer>` : ''}
         </div>`;

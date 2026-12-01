@@ -52,6 +52,14 @@ svg.lucide { width: 18px; height: 18px; flex-shrink: 0; }
 .hd-logo img { width: 18px; height: 18px; }
 .hd-secure { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 500; color: var(--ew-muted); white-space: nowrap; }
 .hd-secure svg.lucide { width: 13px; height: 13px; color: var(--ew-success); }
+/* A screen's own header action, e.g. "Add beneficiary" on Bank transfer */
+.hd-action {
+  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; height: 30px; padding: 0 10px;
+  border: 1px solid var(--ew-line); border-radius: 999px; background: #fff;
+  color: var(--ew-primary); font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.hd-action:hover { background: var(--ew-primary-soft); border-color: #c7cdea; }
+.hd-action svg.lucide { width: 14px; height: 14px; }
 
 .bd { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .bd .inner { padding: 14px; }
@@ -255,6 +263,22 @@ svg.lucide { width: 18px; height: 18px; flex-shrink: 0; }
 .brand-line img { width: 20px; height: 20px; }
 
 
+/* ---------- Form fields ---------- */
+.field label { display: block; margin-bottom: 5px; font-size: 12.5px; font-weight: 500; color: var(--ew-text); }
+.input {
+  width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--ew-line); border-radius: 10px;
+  background: #fff; font: inherit; color: var(--ew-heading);
+}
+.input::placeholder { color: var(--ew-subtle); }
+.input:focus { outline: none; border-color: var(--ew-primary); box-shadow: 0 0 0 3px rgba(59, 78, 176, .14); }
+select.input {
+  appearance: none; padding-right: 34px; cursor: pointer;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;
+}
+select.input:invalid, select.input option[disabled] { color: var(--ew-subtle); }
+.field-hint { margin: 4px 0 0; font-size: 11.5px; color: var(--ew-muted); }
+.field:has(.field-error:not([hidden])) .input { border-color: #fca5a5; }
+
 /* ---------- Checkbox ---------- */
 .check { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; cursor: pointer; }
 .check input { position: absolute; opacity: 0; pointer-events: none; }
@@ -305,6 +329,7 @@ svg.lucide { width: 18px; height: 18px; flex-shrink: 0; }
 .chip:hover { border-color: #c7cdea; }
 .chip.on { background: var(--ew-primary); border-color: var(--ew-primary); color: #fff; }
 .limit-note { margin-top: 8px; font-size: 11.5px; color: var(--ew-subtle); }
+.limit-note b { color: var(--ew-muted); font-weight: 600; }
 
 /* ---------- PIN ---------- */
 .pin-label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 500; }

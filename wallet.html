@@ -28,18 +28,10 @@
                     </div>
 
                     <div class="ew-host">
-                        <!-- The Easy Wallet SDK runs inside this box. Developers only swap the iframe src
-                             for the real SDK URL; the box sets the widget's size (reference 420 × 720). -->
-                        <div class="ew-frame-box">
-                            <iframe id="ewFrame" class="ew-frame" title="Easy Wallet"
-                                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                                referrerpolicy="strict-origin-when-cross-origin"></iframe>
-                        </div>
-
                         <!-- Prototype only: lets the team demo every wallet state. Not part of the SDK; remove in production. -->
-                        <aside class="ew-demo">
-                            <span class="ew-demo-tag"><i data-lucide="flask-conical"></i>Prototype controls</span>
-                            <label>Wallet state
+                        <div class="ew-demo" role="group" aria-label="Prototype controls">
+                            <span class="ew-demo-tag"><i data-lucide="flask-conical"></i>Prototype</span>
+                            <label>State
                                 <select id="demoState">
                                     <option value="none">Not set up</option>
                                     <option value="in_review">In review (new wallet)</option>
@@ -50,15 +42,23 @@
                                     <option value="locked">Locked</option>
                                 </select>
                             </label>
-                            <label>Payment result
+                            <label>Payment
                                 <select id="demoPay">
                                     <option value="success">Success</option>
                                     <option value="pending">Pending</option>
                                     <option value="failed">Failed</option>
                                 </select>
                             </label>
-                            <p>A PIN ending in 0 counts as a wrong PIN.</p>
-                        </aside>
+                            <span class="ew-demo-hint">PIN ending in 0 = wrong PIN</span>
+                        </div>
+
+                        <!-- The Easy Wallet SDK runs inside this box. Developers only swap the iframe src
+                             for the real SDK URL; the box sets the widget's size (reference 420 × 720). -->
+                        <div class="ew-frame-box">
+                            <iframe id="ewFrame" class="ew-frame" title="Easy Wallet"
+                                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                                referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                        </div>
                     </div>
                 </section>
             </main>
