@@ -1,6 +1,7 @@
 /**
  * Easy Wallet set-up, for merchants without a trade license.
- * EasyWallet.mount(container, { variant: 'modal' | 'inline', onDone }) renders the flow into `container`.
+ * EasyWallet.mount(container, { variant: 'modal' | 'inline', onDone, onWallet }) renders the flow into `container`.
+ * After a link or a new wallet, "Go to wallet" calls onWallet if given, otherwise opens wallet.html.
  *
  * The flow opens on a choice:
  *  - "Yes, link my wallet": verify the wallet number with a code, then the wallet's status decides
@@ -272,10 +273,12 @@
                 <div class="ew-done-summary" id="ewDoneSummary" hidden>
                     <span class="ew-choice-icon"><i data-lucide="wallet"></i></span>
                     <span class="ew-found-text"><b>Easy Wallet</b><small id="ewDoneNumber"></small></span>
-                    <span class="status-pill success"><span class="dot"></span>Linked</span>
+                    <span class="status-pill success" id="ewDonePill"><span class="dot"></span>Linked</span>
                 </div>
                 <p class="ew-done-hint" id="ewDoneHint"></p>
-                <button type="button" class="ew-btn-primary" id="ewDoneBtn" onclick="EasyWallet.done()">Back to dashboard</button>
+                <!-- Next: the wallet flow (Easy Wallet menu) picks up from this result -->
+                <a class="ew-btn-primary" id="ewWalletLink" href="wallet.html"><i data-lucide="wallet"></i><span>Go to wallet</span></a>
+                <button type="button" class="ew-link" id="ewDoneBtn" onclick="EasyWallet.done()">Back to dashboard</button>
             </section>
         </div>
 
@@ -322,24 +325,36 @@
         clearInterval(ew.timer);
         document.querySelectorAll('.ew-step').forEach(s => s.hidden = s.id !== 'ew-step-' + step);
         $('ewFoot').hidden = step !== 'form';
-        if (step === 'done' && ew.opts.focus !== false && !$('ewDoneBtn').hidden) $('ewDoneBtn').focus();
+        if (step === 'done' && ew.opts.focus !== false) $('ewWalletLink').focus();
     }
 
-    // Final screen for the current status: linked wallet, or application in review
+    // Final screen for the current status: linked wallet, or application in review.
+    // With onWallet (Payments page) the wallet itself loads just below, so this screen shrinks to a
+    // one-line summary of which wallet payments go to: no big success message, no "Go to wallet".
     function showSubmitted() {
         const linked = getStatus() === 'connected';
+        const compact = !!ew.opts.onWallet;
+        $('ew-step-done').classList.toggle('compact', compact);
+        $('ewDonePill').className = 'status-pill ' + (linked ? 'success' : 'warn');
+        $('ewDonePill').innerHTML = '<span class="dot"></span>' + (linked ? 'Linked' : 'In review');
         $('ewDoneIcon').className = 'ew-intro-icon big ' + (linked ? 'green' : 'amber');
         $('ewDoneIcon').innerHTML = `<i data-lucide="${linked ? 'circle-check' : 'clock'}"></i>`;
         $('ewDoneTitle').textContent = linked ? 'Easy Wallet linked' : 'Application submitted';
         $('ewDoneText').textContent = linked
             ? 'Customers can now pay online in your store.'
             : "We're reviewing your Easy Wallet application and will notify you once it's approved.";
-        $('ewDoneSummary').hidden = !linked;
-        $('ewDoneNumber').textContent = '+88 ' + formatNumber(ew.linkNumber);
+        $('ewDoneSummary').hidden = !linked && !compact;
+        $('ewDoneNumber').textContent = '+88 ' + formatNumber(ew.linkNumber || ew.mobile);
         $('ewDoneHint').textContent = linked
             ? 'Payments go to this wallet. Use the switch above to pause online payments at any time.'
-            : 'You can keep setting up your store while we review it.';
+            : compact ? "Easy Wallet is reviewing your application. We'll let you know once it's approved."
+                : 'You can keep setting up your store while we review it.';
         $('ewDoneBtn').hidden = !ew.opts.onDone;
+        // Linked wallet → the wallet is ready to use. New wallet → its status (in review, then set PIN).
+        $('ewWalletLink').href = 'wallet.html?state=' + (linked ? 'active' : 'in_review');
+        $('ewWalletLink').querySelector('span').textContent = linked ? 'Go to wallet' : 'See wallet status';
+        // On the Payments page the wallet loads just below, so the button scrolls to it instead
+        $('ewWalletLink').onclick = ew.opts.onWallet ? e => { e.preventDefault(); ew.opts.onWallet(); } : null;
         icons();
         show('done');
     }
@@ -717,7 +732,18 @@
 
         submit() {
             if ($('ewSubmit').disabled) return;
+            ew.linkNumber = '';   // the new wallet uses ew.mobile
             setStatus('in_review');
+            showSubmitted();
+        },
+
+        // The wallet number in use: the linked one, or the number on the new wallet application
+        number() { return ew.linkNumber || ew.mobile || ''; },
+
+        // The wallet was approved (reported by the wallet itself): show it as linked
+        approve() {
+            if (getStatus() !== 'in_review') return;
+            setStatus('connected');
             showSubmitted();
         },
 

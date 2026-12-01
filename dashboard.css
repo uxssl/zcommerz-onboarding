@@ -957,6 +957,7 @@ body.modal-open { overflow: hidden; }
 .ew-done-summary .ew-found-text small { font-variant-numeric: tabular-nums; }
 .ew-done-hint { margin: 0; font-size: 12.5px; color: var(--muted); text-align: center; }
 .ew-done-hint:empty { display: none; }
+#ew-step-done .ew-link { align-self: center; padding: 4px 8px; }
 
 .ew-result-msg {
   display: flex;
@@ -992,6 +993,11 @@ body.modal-open { overflow: hidden; }
 .ew-flow.is-inline .ew-step { width: 100%; gap: 20px; }
 .ew-flow.is-inline .ew-section { padding: 0; border: 0; border-radius: 0; background: none; }
 .ew-flow.is-inline #ew-step-done { max-width: 440px; margin: 24px auto 8px; align-items: center; gap: 16px; }
+/* Payments page: the wallet loads in its own card below, so the result is just a summary row */
+.ew-flow.is-inline #ew-step-done.compact { max-width: 520px; margin: 4px 0 0; align-items: stretch; gap: 10px; }
+#ew-step-done.compact .ew-intro,
+#ew-step-done.compact #ewWalletLink { display: none; }
+#ew-step-done.compact .ew-done-hint { text-align: left; }
 @media (max-width: 480px) {
   .ew-progress li:not(.is-current) > span:last-child { display: none; }
   .ew-progress li + li::before { width: 16px; }
@@ -1237,4 +1243,62 @@ body.bg-soft { background: #f4f6fb; }
   .setup-banner .btn-primary-sm { margin-left: 54px; }
   .plan-banner { flex-direction: column; align-items: flex-start; }
   .shortcuts { grid-template-columns: 1fr 1fr; }
+}
+
+/* ---------- Easy Wallet page (hosts the SDK iframe) ---------- */
+.ew-host { display: flex; align-items: flex-start; gap: 24px; }
+/* The SDK is a fixed-size widget; the host only gives it a box. 420 × 720 is the reference size. */
+.ew-frame-box {
+  flex-shrink: 0;
+  width: 420px;
+  height: 720px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  overflow: hidden;
+  background: #f4f6fb;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 12px 32px rgba(15, 23, 42, .06);
+}
+.ew-frame { display: block; width: 100%; height: 100%; border: 0; }
+/* On the Payments page the wallet fills the right side of its card */
+/* Payments page: once the wallet shows, the card drops its info column and centres one
+   520px column: heading + switch, linked-wallet summary, then the wallet */
+.pm-gateway.has-wallet { grid-template-columns: 1fr; }
+.pm-gateway.has-wallet .pm-gw-info { display: none; }
+.pm-gateway.has-wallet .pm-gw-config { width: 100%; max-width: 568px; margin: 0 auto; }
+.ew-wallet-slot { max-width: 520px; margin-top: 16px; }
+.ew-wallet-slot:focus { outline: none; }
+.ew-wallet-slot .ew-frame-box { width: 100%; box-shadow: none; }
+
+/* Prototype controls: demo only, not part of the SDK */
+.ew-demo {
+  width: 260px;
+  padding: 14px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 12.5px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ew-demo-tag { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--nav); }
+.ew-demo-tag svg.lucide { width: 14px; height: 14px; }
+.ew-demo label { display: flex; flex-direction: column; gap: 4px; font-weight: 500; color: var(--text); }
+.ew-demo select {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-weight: 400;
+  color: var(--text);
+}
+.ew-demo p { margin: 0; }
+
+@media (max-width: 767px) {
+  .ew-host { flex-direction: column-reverse; gap: 12px; }
+  .ew-frame-box { width: 100%; height: calc(100dvh - var(--header-h) - 40px); min-height: 560px; }
+  .ew-demo { width: 100%; }
 }

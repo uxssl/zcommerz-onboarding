@@ -142,7 +142,19 @@
                                 </div>
                             </div>
                             <div id="ewFlow"></div>
+
+                            <!-- The wallet itself (Easy Wallet SDK in an iframe), in the same card once
+                                 a wallet is linked or opened: one place for the connection and the wallet -->
+                            <div class="ew-wallet-slot" id="ewWalletSlot" tabindex="-1" hidden>
+                                <div class="ew-frame-box">
+                                    <iframe id="ewWalletFrame" class="ew-frame" title="Your Easy Wallet"
+                                        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                                        referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                                </div>
+                            </div>
                         </div>
+                    </div>
+
                     </div>
                 </section>
             </main>
@@ -153,6 +165,7 @@
     <script src="app-core.js"></script>
     <script src="dash-shell.js"></script>
     <script src="easy-wallet.js"></script>
+    <script src="easy-wallet-host.js"></script>
     <script>
         // Each merchant sees only their own gateway: trade license Yes → SSLCOMMERZ, No → Easy Wallet
         function showGateway(hasLicense) {
@@ -234,6 +247,38 @@
             sw.disabled = !connected;
             sw.setAttribute('aria-label', 'Show Easy Wallet at checkout');
             setSwitch(sw, connected);
+            showWallet(status);
+        }
+
+        // ---- Your wallet (Easy Wallet SDK) ----
+        // Linked wallet → opens active. New wallet → opens in review, then set PIN once approved.
+        let walletState = null;
+        function showWallet(status) {
+            const state = status === 'connected' ? 'active' : status === 'in_review' ? 'in_review' : null;
+            document.getElementById('ewWalletSlot').hidden = !state;
+            // With the wallet showing, the sales pitch on the left isn't needed: one centred column
+            document.getElementById('gw-easywallet').classList.toggle('has-wallet', !!state);
+            if (!state || state === walletState) return;
+            walletState = state;
+            const n = EasyWallet.number();
+            EasyWalletHost.load(document.getElementById('ewWalletFrame'), {
+                state,
+                // Same wallet number as the summary above, masked; sent by message, not in the URL
+                mobile: n.length === 11 ? n.slice(0, 3) + '••••' + n.slice(-4) : '',
+                onSetup: () => document.getElementById('gw-easywallet').scrollIntoView({ behavior: 'smooth' }),
+                // Approved inside the wallet → the gateway above shows it as active too (without reloading the wallet)
+                onEvent: name => {
+                    if (name !== 'wallet_approved') return;
+                    walletState = 'active';
+                    EasyWallet.approve();   // fires easywallet:status → renderEwStatus('connected')
+                }
+            });
+        }
+
+        function goToWallet() {
+            const section = document.getElementById('ewWalletSlot');
+            section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            section.focus({ preventScroll: true });
         }
 
         // Pause or resume Easy Wallet at checkout; the wallet stays linked either way
@@ -244,7 +289,7 @@
             document.getElementById('ewPausedNote').hidden = on;
         }
 
-        EasyWallet.mount(document.getElementById('ewFlow'), { variant: 'inline' });
+        EasyWallet.mount(document.getElementById('ewFlow'), { variant: 'inline', onWallet: goToWallet });
         EasyWallet.start({ focus: false });
         renderEwStatus(EasyWallet.status());
         window.addEventListener('easywallet:status', e => renderEwStatus(e.detail));

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Easy Wallet</title>
+    <!-- Loaded inside an <iframe> by the merchant dashboard (wallet.html). Can also be opened on its own. -->
+    <link rel="icon" type="image/svg+xml" href="assets/images/cashbaba-icon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Only the ৳ glyph (Inter has none), so every amount and icon shows the same taka sign -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@600;700&text=%E0%A7%B3&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="easy-wallet-sdk.css">
+</head>
+
+<body>
+    <main id="app" aria-live="polite"></main>
+
+    <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+    <script src="easy-wallet-sdk.js"></script>
+</body>
+
+</html>

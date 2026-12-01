@@ -16,7 +16,8 @@
         { key: 'facebook', label: 'Facebook', fb: true },
         { key: 'products', label: 'Products', icon: 'box', tint: 'ic-blue' },
         { key: 'theme', label: 'Theme', icon: 'palette', tint: 'ic-rose' },
-        { key: 'payments', label: 'Payments', icon: 'credit-card', tint: 'ic-green', href: 'payments.html' }
+        { key: 'payments', label: 'Payments', icon: 'credit-card', tint: 'ic-green', href: 'payments.html' },
+        { key: 'wallet', label: 'Easy Wallet', icon: 'wallet', tint: 'ic-violet', href: 'wallet.html' }
     ];
 
     const MORE_NAV = [

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Easy Wallet | ZCOMMERZ</title>
+    <link rel="icon" type="image/png" href="assets/images/favicon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="dashboard.css">
+</head>
+
+<body data-page="wallet" class="bg-soft">
+    <div class="dash-layout" id="dashLayout">
+        <aside class="dash-sidebar" id="dashSidebar"></aside>
+        <div class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+
+        <div class="dash-main">
+            <header class="dash-header" id="dashHeader" data-variant="plan"></header>
+
+            <main class="dash-content">
+                <section class="pm-page">
+                    <div class="pm-title">
+                        <h1>Easy Wallet</h1>
+                        <p>Add money and pay your ZCOMMERZ bills with your wallet PIN.</p>
+                    </div>
+
+                    <div class="ew-host">
+                        <!-- The Easy Wallet SDK runs inside this box. Developers only swap the iframe src
+                             for the real SDK URL; the box sets the widget's size (reference 420 × 720). -->
+                        <div class="ew-frame-box">
+                            <iframe id="ewFrame" class="ew-frame" title="Easy Wallet"
+                                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                                referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                        </div>
+
+                        <!-- Prototype only: lets the team demo every wallet state. Not part of the SDK; remove in production. -->
+                        <aside class="ew-demo">
+                            <span class="ew-demo-tag"><i data-lucide="flask-conical"></i>Prototype controls</span>
+                            <label>Wallet state
+                                <select id="demoState">
+                                    <option value="none">Not set up</option>
+                                    <option value="in_review">In review (new wallet)</option>
+                                    <option value="pin_pending">Approved, PIN not set</option>
+                                    <option value="active">Active (linked)</option>
+                                    <option value="low_balance">Low balance</option>
+                                    <option value="paused">Service paused</option>
+                                    <option value="locked">Locked</option>
+                                </select>
+                            </label>
+                            <label>Payment result
+                                <select id="demoPay">
+                                    <option value="success">Success</option>
+                                    <option value="pending">Pending</option>
+                                    <option value="failed">Failed</option>
+                                </select>
+                            </label>
+                            <p>A PIN ending in 0 counts as a wrong PIN.</p>
+                        </aside>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+    <script src="app-core.js"></script>
+    <script src="dash-shell.js"></script>
+    <script src="easy-wallet-host.js"></script>
+    <script>
+        (function () {
+            const frame = document.getElementById('ewFrame');
+            const stateSel = document.getElementById('demoState');
+            const paySel = document.getElementById('demoPay');
+            // Demo controls only pick which prototype state to show; no personal data goes in the URL
+            const qs = new URLSearchParams(location.search);
+            if (qs.get('state')) stateSel.value = qs.get('state');
+            if (qs.get('pay')) paySel.value = qs.get('pay');
+
+            function load() {
+                EasyWalletHost.load(frame, {
+                    state: stateSel.value,
+                    pay: paySel.value,
+                    // Linking or opening a wallet lives on the Payments page
+                    onSetup: () => { location.href = 'payments.html'; }
+                });
+            }
+            stateSel.addEventListener('change', load);
+            paySel.addEventListener('change', load);
+            load();
+
+            if (window.lucide) lucide.createIcons({ attrs: { 'stroke-width': 1.75 } });
+        })();
+    </script>
+</body>
+
+</html>
