@@ -822,7 +822,8 @@ body.modal-open { overflow: hidden; }
 .status-pill.muted { background: #f1f5f9; border: 1px solid #e2e8f0; color: var(--muted); }
 
 /* Easy Wallet: link-or-register choice, and linking an existing wallet */
-.ew-choices { display: grid; grid-template-columns: 1fr; gap: 10px; }
+/* Two cards side by side; stacks on its own when the space is too narrow */
+.ew-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .ew-choice {
   position: relative;
   display: flex;

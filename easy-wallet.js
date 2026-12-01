@@ -36,8 +36,8 @@
             ${row ? '' : `<span class="ew-upload-hint">${UPLOAD_HINT}</span>`}
         </label>`;
 
-    // 01700000000 → 01700-000000
-    const formatNumber = n => n.length === 11 ? n.slice(0, 5) + '-' + n.slice(5) : n;
+    // Show the plain 11-digit number, no separators: 01700000000
+    const formatNumber = n => n;
     // 01700000000 → 017••••0000, for showing a wallet that isn't linked yet
     const maskNumber = n => n.length === 11 ? n.slice(0, 3) + '••••' + n.slice(-4) : n;
 
