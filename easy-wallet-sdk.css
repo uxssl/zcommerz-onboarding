@@ -1023,3 +1023,8 @@ select.input:invalid, select.input option[disabled] { color: var(--ew-subtle); }
 .ready-card .wallet-mark { top: -18px; right: -22px; width: 110px; opacity: .06; }
 .ready-card::after { display: none; }
 .ready-card { box-shadow: 0 12px 24px -16px rgba(10, 70, 190, .45); }
+.ready-card { gap: 24px; padding: 24px 20px 20px; }
+/* NPSB Transfer page icons: every icon in the same soft tinted well (types and Manage Beneficiary) */
+.type-ic { width: 40px; height: 40px; border-radius: 12px; background: var(--ew-primary-soft); }
+.type-ic .ew-ic { width: 22px; height: 22px; }
+.manage-ic { border-radius: 12px; }

@@ -159,6 +159,9 @@
         payBill: svgIcon(`<path d="${BILL_PATH}" ${TINT}/><path d="${BILL_PATH}"/>${TAKA(12, 14.4, 10.5)}`),
         phone: svgIcon(`<rect x="6" y="2.5" width="12" height="19" rx="2.6" ${TINT}/><rect x="6" y="2.5" width="12" height="19" rx="2.6"/>
             <path d="M10.5 18.2h3"/>`),
+        // Mobile money: a phone with ৳ on the screen
+        mfs: svgIcon(`<rect x="6" y="2.5" width="12" height="19" rx="2.6" ${TINT}/><rect x="6" y="2.5" width="12" height="19" rx="2.6"/>
+            ${TAKA(12, 14.2, 9)}<path d="M10.5 18.6h3"/>`),
         card: svgIcon(`<rect x="2.5" y="5" width="19" height="14" rx="2.6" ${TINT}/><rect x="2.5" y="5" width="19" height="14" rx="2.6"/>
             <path d="M2.5 9.8h19"/><path d="M6.5 15h3.5"/>`),
         bank: svgIcon(`<path d="M3 9 12 3.8 21 9Z" ${TINT}/><path d="M3 9 12 3.8 21 9"/><path d="M3 9h18"/>
@@ -656,7 +659,7 @@
     const NPSB_TYPES = {
         bank: { name: 'Bank', ic: IC.bank, field: 'Bank Account Number', hint: 'Enter 8-18 digits numeric Bank Account Number',
             pick: 'Select Bank', list: BANK_LIST, sample: '0356788080804' },
-        mfs: { name: 'MFS', ic: IC.phone, field: 'MFS Account Number', hint: 'Enter 11 digits MFS account number',
+        mfs: { name: 'MFS', ic: IC.mfs, field: 'MFS Account Number', hint: 'Enter 11 digits MFS account number',
             pick: 'Select MFS', list: ['bKash', 'Nagad', 'Rocket', 'Upay'], sample: '01700000000' },
         card: { name: 'Card', ic: IC.card, field: 'Card Number', hint: 'Enter 16 digits card number',
             pick: 'Select Card Issuer', list: BANK_LIST, sample: '123456XXXXXX7890' },
@@ -683,7 +686,7 @@
     const receiverBox = (title, sub, type) => `<div class="rcv">${bankLogo(type)}<div class="rcv-text">${title ? `<b>${esc(title)}</b>` : ''}
         <span class="${title ? '' : 'strong'}">${esc(sub)}</span></div></div>`;
 
-    // NPSB Transfer: pick what the money goes to, as in the Figma
+    // NPSB Transfer: a page (as in the Figma) to pick what the money goes to. Back always goes one step back.
     VIEWS['npsb-types'] = () => ({
         title: 'NPSB Transfer', back: true,
         body: `<div class="stack">
@@ -1397,7 +1400,7 @@
             ? `${tk(S.lastPay.amount)} paid · balance left ${tk(S.balance)}` : `${tk(S.lastPay.amount)} paid via SSLCOMMERZ`),
         'npsb-types': () => go('npsb-types'),
         'npsb-type': el => { S.npsb = npsbFresh(el.dataset.type); go('npsb'); },
-        'manage-beneficiary': () => { S.ben = benFresh('bank'); S.benFrom = 'npsb-types'; go('ben-add'); },
+        'manage-beneficiary': () => { S.ben = benFresh('bank'); S.benFrom = 'types'; go('ben-add'); },
         // Demo: no checks; an empty account number uses a sample one
         'npsb-account': () => { S.npsb.acct = ($('npsbAcct').value || '').trim() || npsbType(S.npsb.type).sample; S.npsb.fromBen = false; bankSheet('npsb'); },
         'pick-bank': el => {
@@ -1433,6 +1436,7 @@
             emit('beneficiary_added');
             benDonePopup(b);
         },
+        // Back where Add/Manage Beneficiary was opened: the account screen, or the NPSB Transfer page
         'ben-ok': () => { closeSheet(); S.stack = S.benFrom === 'npsb' ? ['home', 'npsb-types', 'npsb'] : ['home', 'npsb-types']; render(); },
         login: () => { S._login = null; S.loginNote = ''; home(); },
         'first-pin-submit': () => { S._pin1 = S._pin2 = null; S.loginNote = 'Your PIN is set. Log in with it.'; S.stack = ['login']; render(); },
