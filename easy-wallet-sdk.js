@@ -870,11 +870,9 @@
         title: 'Easy Wallet',
         body: `<div class="stack">
             <div class="wallet ready-card"><img class="wallet-mark" src="assets/images/cashbaba-icon.svg" alt="">
-                <div class="ready-top"><span class="ready-host"><img src="assets/images/logo.svg" alt="ZCOMMERZ"></span>
-                    <span class="ready-powered">Powered by ${logo}<b>Easy Wallet</b></span></div>
-                <div class="ready-row"><span class="ready-ic">${icon('thumbs-up')}</span>
+                <div class="ready-row"><span class="ready-ic">${IC.wallet}</span>
                     <div><h2>Your wallet is ready</h2><p>Set PIN to start using your wallet.</p></div></div>
-                <button type="button" class="ready-btn" data-act="landing-set-pin">${icon('lock')}Set Your PIN</button>
+                <button type="button" class="ready-btn" data-act="landing-set-pin">${icon('lock')}Set your PIN</button>
             </div>
         </div>`
     });

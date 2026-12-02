@@ -965,12 +965,6 @@ select.input:invalid, select.input option[disabled] { color: var(--ew-subtle); }
 
 /* ---------- Landing: "Your wallet is ready" card → Set PIN / Log in ---------- */
 .ready-card { display: flex; flex-direction: column; gap: 16px; padding: 18px; border-radius: 22px; }
-.ready-brand {
-  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 7px;
-  border-radius: 999px; background: #fff; color: var(--ew-heading); font-size: 12px;
-}
-.ready-brand img { width: 16px; height: 16px; }
-.ready-brand b { font-weight: 700; }
 .ready-row { display: flex; align-items: center; gap: 12px; }
 .ready-ic {
   width: 42px; height: 42px; flex-shrink: 0; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
@@ -1015,21 +1009,17 @@ select.input:invalid, select.input option[disabled] { color: var(--ew-subtle); }
   background: var(--ew-primary-soft); color: var(--ew-primary);
 }
 .manage-ic svg.lucide { width: 20px; height: 20px; }
-/* Landing top row, as in the reference: host logo chip left, "Powered by" chip right */
-.ready-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.ready-host { display: inline-flex; align-items: center; height: 30px; padding: 0 10px; border-radius: 8px; background: #fff; }
-.ready-host img { height: 13px; width: auto; }
-.ready-powered {
-  display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border-radius: 999px;
-  background: #fff; color: var(--ew-muted); font-size: 10.5px; font-weight: 500; white-space: nowrap;
-}
-.ready-powered img { width: 14px; height: 14px; margin-left: 2px; }
-.ready-powered b { color: var(--ew-heading); font-size: 11.5px; font-weight: 700; }
 
-/* Profile › Log out */
-.logout-row {
-  width: 100%; height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px;
-  background: #fff; border: 1px solid var(--ew-line); color: var(--ew-danger); font-size: 14px; font-weight: 600;
+/* Landing card, after the audit: no chips (only the CTA is white), readable subtitle,
+   softer highlight, small watermark kept clear of the button */
+.ready-card {
+  background:
+    radial-gradient(110% 90% at 100% 0%, rgba(130, 180, 255, .28) 0%, rgba(130, 180, 255, 0) 55%),
+    radial-gradient(90% 80% at 0% 100%, rgba(3, 45, 145, .55) 0%, rgba(3, 45, 145, 0) 70%),
+    linear-gradient(145deg, #1f66e8 0%, #0a55d6 48%, #0845b5 100%);
 }
-.logout-row:hover { background: var(--ew-danger-soft); border-color: #fecaca; }
-.logout-row svg.lucide { width: 18px; height: 18px; }
+.ready-ic .ew-ic { width: 22px; height: 22px; }
+.ready-row p { color: rgba(255, 255, 255, .95); }
+.ready-card .wallet-mark { top: -18px; right: -22px; width: 110px; opacity: .06; }
+.ready-card::after { display: none; }
+.ready-card { box-shadow: 0 12px 24px -16px rgba(10, 70, 190, .45); }
