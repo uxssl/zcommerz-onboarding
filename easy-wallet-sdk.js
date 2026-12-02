@@ -73,7 +73,7 @@
     // stays in memory or shows on screen after it's saved.
     // Assumption: Easy Wallet allows transfers only to accounts in the merchant's or business's name.
     const BANKS = {
-        city: { bank: 'City Bank', name: 'My City Bank', acct: '0161xxxxx xxxx80' }
+        city: { type: 'bank', bank: 'City Bank', name: 'My City Bank', acct: '0161xxxxx xxxx80' }
     };
     const BANK_LIST = ['BRAC Bank', 'City Bank', 'Dutch-Bangla Bank', 'Eastern Bank', 'Islami Bank Bangladesh',
         'Mutual Trust Bank', 'Prime Bank', 'Sonali Bank'];
@@ -119,15 +119,12 @@
         ocr: 'idle',                     // idle | reading | done
         face: 'idle'                     // idle | checking | done
     };
-    // The wallet menu: the first time, set a PIN; after that, log in with it.
-    // Demo: the browser remembers only that a PIN was set, never the PIN. ?fresh=1 forgets it.
-    const PIN_KEY = 'easywallet.pinSet';
-    const pinIsSet = () => { try { return localStorage.getItem(PIN_KEY) === '1'; } catch (e) { return false; } };
-    const markPinSet = () => { try { localStorage.setItem(PIN_KEY, '1'); } catch (e) { /* storage blocked: ask again next time */ } };
-    if (params.has('fresh')) { try { localStorage.removeItem(PIN_KEY); } catch (e) { /* nothing to forget */ } }
+    // The wallet menu (prototype): Set PIN card → Set PIN → Log in → wallet. Profile › Log out → Log in.
+    // Nothing about the PIN is stored, so every load starts at the Set PIN card.
+    try { localStorage.removeItem('easywallet.pinSet'); } catch (e) { /* an older demo kept a flag here; drop it */ }
 
     if (params.get('start') === 'open') S.stack = ['open-terms'];
-    else if (S.wallet === 'active') S.stack = [pinIsSet() ? 'login' : 'first-pin'];
+    else if (S.wallet === 'active') S.stack = ['landing'];
     S.npsb = {};
     S.ben = {};
 
@@ -312,7 +309,7 @@
                     <button type="button" class="reveal" data-act="toggle-balance" aria-pressed="${!S.hideBalance}"
                         aria-label="${S.hideBalance ? 'Show balance' : 'Hide balance'}">${icon(S.hideBalance ? 'eye' : 'eye-off')}</button></div>
                 <div class="wallet-actions two">
-                    ${act('transfer-mode', IC.cardTransfer, 'Transfer')}
+                    ${act('npsb-types', IC.cardTransfer, 'Transfer')}
                     ${act('history', IC.cardHistory, 'History')}
                 </div></div>`;
         }
@@ -650,16 +647,29 @@
         foot: `<button type="button" class="btn btn-primary block" data-act="add-continue">Continue</button>`
     });
 
-    // --- NPSB Transfer, as in the CASHBABA Figma "Transfer Money - BANK" (Bank Transfer-NPSB):
-    // Transfer → transfer mode sheet → account number (+ beneficiaries) → Select Bank → amount
-    // (save bank as beneficiary) → confirm with note + PIN → success popup.
-    // Add Beneficiary: account number → Select Bank → name + PIN → "Beneficiary added" popup.
+    // --- NPSB Transfer, as in the CASHBABA Figma "Transfer Money - BANK" (section 56024:5306, types screen 56486:1727):
+    // Transfer → NPSB Transfer (Bank · MFS · Card · PSP, + Manage Beneficiary) → account number (+ beneficiaries)
+    // → Select <provider> → amount (save as beneficiary) → confirm with note + PIN → success popup.
+    // Add Beneficiary: account number → Select <provider> → name + PIN → "Beneficiary added" popup.
+    // The Figma draws the Bank path (its later screens are titled "MFS Transfer-NPSB"), so MFS, Card and PSP
+    // reuse the same screens. Assumption: their field labels and provider lists until Easy Wallet confirms them.
+    const NPSB_TYPES = {
+        bank: { name: 'Bank', ic: IC.bank, field: 'Bank Account Number', hint: 'Enter 8-18 digits numeric Bank Account Number',
+            pick: 'Select Bank', list: BANK_LIST, sample: '0356788080804' },
+        mfs: { name: 'MFS', ic: IC.phone, field: 'MFS Account Number', hint: 'Enter 11 digits MFS account number',
+            pick: 'Select MFS', list: ['bKash', 'Nagad', 'Rocket', 'Upay'], sample: '01700000000' },
+        card: { name: 'Card', ic: IC.card, field: 'Card Number', hint: 'Enter 16 digits card number',
+            pick: 'Select Card Issuer', list: BANK_LIST, sample: '123456XXXXXX7890' },
+        psp: { name: 'PSP', ic: IC.wallet, field: 'PSP Account Number', hint: 'Enter PSP account number',
+            pick: 'Select PSP', list: ['iPay', 'Pathao Pay'], sample: '01700000000' }
+    };
+    const npsbType = k => NPSB_TYPES[k] || NPSB_TYPES.bank;
     const NPSB_CHARGE = 10;               // assumption until Easy Wallet confirms the NPSB charge
-    const npsbFresh = () => ({ acct: '', bank: '', name: '', amount: '', save: false, note: '', fromBen: false });
-    const benFresh = () => ({ acct: '', bank: '', name: '' });
+    const npsbFresh = (type = 'bank') => ({ type, acct: '', bank: '', name: '', amount: '', save: false, note: '', fromBen: false });
+    const benFresh = (type = 'bank') => ({ type, acct: '', bank: '', name: '' });
     // 0161234567890 → 0161xxxxx xxxx90, the way the Figma shows a saved account
     const maskAcct = a => { a = String(a).replace(/\s/g, ''); return a.length > 6 ? a.slice(0, 4) + 'xxxxx xxxx' + a.slice(-2) : a; };
-    const bankLogo = () => `<span class="bank-logo">${IC.bank}</span>`;
+    const bankLogo = (type = 'bank') => `<span class="bank-logo">${npsbType(type).ic}</span>`;
 
     // Floating-label field ("Bank Account Number", "Beneficiary Name") with an optional go button
     const ffield = (id, label, value, { numeric = false, go = '' } = {}) => `<div class="ff${go && value ? ' has' : ''}">
@@ -670,31 +680,40 @@
     const pinLine = id => `<div class="pin-line"><span class="pl-lock">${icon('lock')}</span>
         <input id="${id}" type="password" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Enter PIN" aria-label="Wallet PIN">
         <button type="button" class="pl-eye" data-act="pin-eye" data-for="${id}" aria-label="Show PIN">${icon('eye-off')}</button></div>`;
-    const receiverBox = (title, sub) => `<div class="rcv">${bankLogo()}<div class="rcv-text">${title ? `<b>${esc(title)}</b>` : ''}
+    const receiverBox = (title, sub, type) => `<div class="rcv">${bankLogo(type)}<div class="rcv-text">${title ? `<b>${esc(title)}</b>` : ''}
         <span class="${title ? '' : 'strong'}">${esc(sub)}</span></div></div>`;
 
-    function transferModeSheet() {
-        openSheet(`<div class="sheet-head"><h3>Select a Transfer Mode</h3></div>
-            <div class="mode-list">
-                <button type="button" class="mode-row" data-act="soon" data-name="Direct Bank Transfer">
-                    <span class="mode-ic">${IC.bank}</span><b>Direct Bank Transfer</b></button>
-                <button type="button" class="mode-row" data-act="npsb">
-                    <span class="mode-ic npsb"><img src="assets/images/npsb-logo.svg" alt="NPSB"></span><b>NPSB Transfer</b></button>
-            </div>`);
-    }
+    // NPSB Transfer: pick what the money goes to, as in the Figma
+    VIEWS['npsb-types'] = () => ({
+        title: 'NPSB Transfer', back: true,
+        body: `<div class="stack">
+            <div class="type-list">${Object.entries(NPSB_TYPES).map(([k, t]) => `
+                <button type="button" class="type-row" data-act="npsb-type" data-type="${k}">
+                    <span class="type-ic">${t.ic}</span><b>${t.name}</b>${icon('chevron-right')}</button>`).join('')}</div>
+            <div>
+                <h2 class="section-title">Manage Accounts</h2>
+                <p class="section-sub">Manage your saved accounts for quick access.</p>
+                <button type="button" class="manage-row" data-act="manage-beneficiary">
+                    <span class="manage-ic">${icon('users')}</span>
+                    <span class="c-text"><b>Manage Beneficiary</b><span>Add or remove contacts for quick transfers</span></span>
+                    ${icon('chevron-right')}</button>
+            </div>
+        </div>`
+    });
 
     VIEWS.npsb = () => {
-        const typing = !!S.npsb.acct;
+        const typing = !!S.npsb.acct, T = npsbType(S.npsb.type);
+        const bens = Object.entries(BANKS).filter(([, b]) => (b.type || 'bank') === S.npsb.type);
         return {
-            title: 'Bank Transfer-NPSB', back: true,
+            title: `${T.name} Transfer-NPSB`, back: true,
             body: `<div class="stack">
-                <div>${ffield('npsbAcct', 'Bank Account Number', S.npsb.acct, { numeric: true, go: 'npsb-account' })}
-                    <p class="field-hint">Enter 8-18 digits numeric Bank Account Number</p></div>
+                <div>${ffield('npsbAcct', T.field, S.npsb.acct, { numeric: S.npsb.type !== 'card', go: 'npsb-account' })}
+                    <p class="field-hint">${T.hint}</p></div>
                 <div id="npsbBens"${typing ? ' hidden' : ''}>
-                    ${Object.keys(BANKS).length ? `<h2 class="section-title muted">Beneficiary Bank</h2>
-                    <div class="ben-list">${Object.entries(BANKS).map(([k, b]) => `
+                    ${bens.length ? `<h2 class="section-title muted">Beneficiary ${T.name}</h2>
+                    <div class="ben-list">${bens.map(([k, b]) => `
                         <button type="button" class="ben-row" data-act="npsb-ben" data-k="${k}">
-                            ${bankLogo()}<span class="c-text"><b>${esc(b.name)}</b><span>${esc(b.acct)}</span></span>
+                            ${bankLogo(b.type)}<span class="c-text"><b>${esc(b.name)}</b><span>${esc(b.acct)}</span></span>
                             ${icon('chevron-right')}</button>`).join('')}</div>` : ''}
                     <button type="button" class="btn btn-soft block" data-act="add-beneficiary">${icon('users')}Add Beneficiary</button>
                 </div>
@@ -704,12 +723,14 @@
 
     // Select Bank: for a transfer, or for a new beneficiary
     function bankSheet(forWhat) {
-        openSheet(`${sheetHead('<h3>Select Bank</h3>')}
-            <div class="search-box">${icon('search')}<input id="bankSearch" class="input" placeholder="Search bank" autocomplete="off"></div>
-            <p class="sheet-sub">Select Bank to add for transfer</p>
-            <div class="bank-list" id="bankList">${BANK_LIST.map(b => `
+        const type = forWhat === 'ben' ? S.ben.type : S.npsb.type, T = npsbType(type);
+        const noun = T.pick.replace(/^Select /, '');
+        openSheet(`${sheetHead(`<h3>${T.pick}</h3>`)}
+            <div class="search-box">${icon('search')}<input id="bankSearch" class="input" placeholder="Search ${noun.toLowerCase()}" autocomplete="off"></div>
+            <p class="sheet-sub">${T.pick} to add for transfer</p>
+            <div class="bank-list" id="bankList">${T.list.map(b => `
                 <button type="button" class="bank-row" data-act="pick-bank" data-for="${forWhat}" data-bank="${esc(b)}">
-                    ${bankLogo()}<b>${esc(b)}</b>${icon('chevron-right')}</button>`).join('')}</div>`, {
+                    ${bankLogo(type)}<b>${esc(b)}</b>${icon('chevron-right')}</button>`).join('')}</div>`, {
             onMount: d => {
                 const box = d.querySelector('#bankSearch');
                 box.addEventListener('input', () => {
@@ -721,11 +742,11 @@
     }
 
     VIEWS['npsb-amount'] = () => {
-        const n = S.npsb;
+        const n = S.npsb, T = npsbType(n.type);
         return {
-            title: 'Bank Transfer-NPSB', back: true,
+            title: `${T.name} Transfer-NPSB`, back: true,
             body: `<div class="stack">
-                <div><span class="mini-label">Receiver</span>${n.fromBen ? receiverBox(n.name, n.acct) : receiverBox('', n.acct)}</div>
+                <div><span class="mini-label">Receiver</span>${n.fromBen ? receiverBox(n.name, n.acct, n.type) : receiverBox('', n.acct, n.type)}</div>
                 <div class="card amt-card">
                     <div class="amt-pick">
                         <div class="vchips">${[1000, 2000, 5000, 10000].map(v =>
@@ -737,7 +758,7 @@
                         <button type="button" class="pill-btn" data-act="soon" data-name="Add Money">${icon('circle-plus')}Add Money</button></div>
                 </div>
                 ${n.fromBen ? '' : `<div class="card save-card"><label class="check"><input type="checkbox" id="npsbSave"${n.save ? ' checked' : ''}><span class="box">${icon('check')}</span>
-                    <span>Save Bank as beneficiary</span></label>
+                    <span>Save ${T.name} as beneficiary</span></label>
                     ${n.save ? ffield('npsbName', 'Beneficiary Name', n.name) : ''}</div>`}
             </div>`,
             foot: `<button type="button" class="btn btn-primary block" data-act="npsb-proceed">Proceed</button>`
@@ -745,11 +766,11 @@
     };
 
     VIEWS['npsb-confirm'] = () => {
-        const n = S.npsb, amt = Number(n.amount) || 0;
+        const n = S.npsb, amt = Number(n.amount) || 0, T = npsbType(n.type);
         return {
-            title: 'Bank Transfer-NPSB', back: true,
+            title: `${T.name} Transfer-NPSB`, back: true,
             body: `<div class="stack">
-                <div><span class="mini-label">Receiver</span>${receiverBox(n.name, n.fromBen ? n.acct : n.acct)}</div>
+                <div><span class="mini-label">Receiver</span>${receiverBox(n.name, n.acct, n.type)}</div>
                 <div class="card amt-sum"><span class="mini-label">Amount</span>
                     <div class="amt-line"><b>${tk(amt)}</b><span>৳${amt.toLocaleString('en-IN')}</span><span>+৳${NPSB_CHARGE}(Charge)</span></div></div>
                 <div class="card form-card">
@@ -764,13 +785,13 @@
     // Add Beneficiary: the account number first, then the bank, then the name and PIN
     VIEWS['ben-add'] = () => ({
         title: 'Add Beneficiary', back: true,
-        body: `<div>${ffield('benAcct', 'Bank Account Number', S.ben.acct, { numeric: true, go: 'ben-account' })}
-            <p class="field-hint">Enter 8-18 digits numeric Bank Account Number</p></div>`
+        body: `<div>${ffield('benAcct', npsbType(S.ben.type).field, S.ben.acct, { numeric: S.ben.type !== 'card', go: 'ben-account' })}
+            <p class="field-hint">${npsbType(S.ben.type).hint}</p></div>`
     });
     VIEWS['ben-name'] = () => ({
         title: 'Add Beneficiary', back: true,
         body: `<div class="stack">
-            ${receiverBox(S.ben.bank, maskAcct(S.ben.acct))}
+            ${receiverBox(S.ben.bank, maskAcct(S.ben.acct), S.ben.type)}
             <div class="card form-card">${ffield('benName', 'Beneficiary Name', S.ben.name)}${pinLine('benPin')}</div>
         </div>`,
         foot: `<button type="button" class="btn btn-primary block" data-act="ben-submit">Submit</button>`
@@ -784,8 +805,8 @@
         <path d="M35.5 44.5l6 6 11-12" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
     function npsbDonePopup(t) {
-        openSheet(`${BURST}<h2 class="ok-title">Bank Transfer-NPSB<br>Successful</h2>
-            ${receiverBox(t.to, t.acct)}
+        openSheet(`${BURST}<h2 class="ok-title">${npsbType(t.type).name} Transfer-NPSB<br>Successful</h2>
+            ${receiverBox(t.to, t.acct, t.type)}
             <div class="res-amt"><span class="mini-label">Amount</span>
                 <div class="amt-line"><b>${tk(t.amount)}</b><span>৳${t.amount.toLocaleString('en-IN')}</span><span>+৳${t.charge}(Charge)</span></div></div>
             <div class="res-grid">
@@ -801,7 +822,7 @@
 
     function benDonePopup(b) {
         openSheet(`${BURST}<h2 class="ok-title">Beneficiary added<br>Successfully</h2>
-            ${receiverBox(b.name, b.acct)}
+            ${receiverBox(b.name, b.acct, b.type)}
             <button type="button" class="btn btn-soft block" data-act="ben-ok">Okay</button>`, { dismissible: false, modal: true });
     }
 
@@ -840,12 +861,27 @@
                     ${icon('chevron-right')}</button>
                 </div>
             </div>
+            <button type="button" class="logout-row" data-act="logout">${icon('log-out')}Log out</button>
+        </div>`
+    });
+
+    // --- Set PIN landing (only while no PIN is set): "Your wallet is ready" → Set Your PIN → PIN screen ---
+    VIEWS.landing = () => ({
+        title: 'Easy Wallet',
+        body: `<div class="stack">
+            <div class="wallet ready-card"><img class="wallet-mark" src="assets/images/cashbaba-icon.svg" alt="">
+                <div class="ready-top"><span class="ready-host"><img src="assets/images/logo.svg" alt="ZCOMMERZ"></span>
+                    <span class="ready-powered">Powered by ${logo}<b>Easy Wallet</b></span></div>
+                <div class="ready-row"><span class="ready-ic">${icon('thumbs-up')}</span>
+                    <div><h2>Your wallet is ready</h2><p>Set PIN to start using your wallet.</p></div></div>
+                <button type="button" class="ready-btn" data-act="landing-set-pin">${icon('lock')}Set Your PIN</button>
+            </div>
         </div>`
     });
 
     // --- First time in the wallet: set the PIN ---
     VIEWS['first-pin'] = () => ({
-        title: 'Set wallet PIN',
+        title: 'Set wallet PIN', back: true,
         body: `<div class="stack">
             <div class="step-head"><span class="brand-line">${logo}Welcome to Easy Wallet</span>
                 <h2>Set your wallet PIN</h2>
@@ -862,7 +898,8 @@
     VIEWS.login = () => ({
         title: 'Easy Wallet',
         body: `<div class="stack">
-            <div class="step-head center"><span class="login-logo">${logo}</span><h2>Welcome back</h2>
+            ${S.loginNote ? `<div class="toast">${icon('circle-check')}<span>${esc(S.loginNote)}</span></div>` : ''}
+            <div class="step-head center"><span class="login-logo">${logo}</span><h2>${S.loginNote ? 'Log in to your wallet' : 'Welcome back'}</h2>
                 <p>Log in to your Easy Wallet with your PIN.</p></div>
             <div class="card pin-card">
                 <div class="field"><label>Wallet number</label><div class="input ro">+88 ${esc(S.merchant.mobile)}</div></div>
@@ -1218,13 +1255,13 @@
     function finishNpsb() {
         const n = S.npsb, amt = Number(n.amount) || 0;
         S.balance = Math.max(0, S.balance - amt - NPSB_CHARGE);
-        if (n.save && !n.fromBen) BANKS['b' + Date.now()] = { bank: n.bank, name: (n.name || '').trim() || n.bank, acct: maskAcct(n.acct) };
-        const t = { id: txnId(), amount: amt, charge: NPSB_CHARGE, to: n.name || n.bank, acct: n.fromBen ? n.acct : maskAcct(n.acct),
+        if (n.save && !n.fromBen) BANKS['b' + Date.now()] = { type: n.type, bank: n.bank, name: (n.name || '').trim() || n.bank, acct: maskAcct(n.acct) };
+        const t = { id: txnId(), type: n.type, amount: amt, charge: NPSB_CHARGE, to: n.name || n.bank, acct: n.fromBen ? n.acct : maskAcct(n.acct),
             bank: n.bank, when: dateStr(0, true) };
         S.txns.unshift({ dir: 'out', kind: 'transfer', title: 'NPSB transfer', meta: n.bank + ' · ' + dateStr(), amount: amt + NPSB_CHARGE });
         notify('arrow-left-right', 'sky', 'NPSB transfer sent', `${tk(amt)} sent to ${t.to} (${n.bank}).`);
         S.lastTransfer = t;
-        S.npsb = npsbFresh();                 // the full account number isn't kept
+        S.npsb = npsbFresh(n.type);           // the full account number isn't kept
         emit('transfer_sent');
         npsbDonePopup(t);
     }
@@ -1244,6 +1281,7 @@
             <button type="button" class="btn btn-primary block" data-act="setup">${icon('arrow-up-right')}Set up in Payments</button>`),
         qr: () => soonSheet('QR Payment'),
         'tab-home': () => home(),
+        'landing-set-pin': () => go('first-pin'),
         'tab-history': () => { closeSheet(); S.stack = ['history']; render(); },
         // Back on the wallet home leaves the wallet: the host decides where to (standalone: browser back)
         exit: () => { if (embedded) post('request', { name: 'close' }); else history.back(); },
@@ -1279,7 +1317,6 @@
         'open-to-pin': () => go('open-pin'),
         'open-pin-submit': () => {
             S._pin1 = S._pin2 = null;            // drop the PIN; nothing keeps it
-            markPinSet();
             finishOpen();
         },
         // Embedded, the host closes the sign-up (Dashboard: back to the balance card). Standalone: the wallet.
@@ -1360,10 +1397,11 @@
         retry: () => { S.payMethod = ''; go('pay', { replace: true }); },
         'home-paid': () => home(S.lastPay.method === 'wallet'
             ? `${tk(S.lastPay.amount)} paid · balance left ${tk(S.balance)}` : `${tk(S.lastPay.amount)} paid via SSLCOMMERZ`),
-        'transfer-mode': transferModeSheet,
-        npsb: () => { closeSheet(); S.npsb = npsbFresh(); go('npsb'); },
+        'npsb-types': () => go('npsb-types'),
+        'npsb-type': el => { S.npsb = npsbFresh(el.dataset.type); go('npsb'); },
+        'manage-beneficiary': () => { S.ben = benFresh('bank'); S.benFrom = 'npsb-types'; go('ben-add'); },
         // Demo: no checks; an empty account number uses a sample one
-        'npsb-account': () => { S.npsb.acct = ($('npsbAcct').value || '').trim() || '0356788080804'; S.npsb.fromBen = false; bankSheet('npsb'); },
+        'npsb-account': () => { S.npsb.acct = ($('npsbAcct').value || '').trim() || npsbType(S.npsb.type).sample; S.npsb.fromBen = false; bankSheet('npsb'); },
         'pick-bank': el => {
             closeSheet();
             if (el.dataset.for === 'ben') { S.ben.bank = el.dataset.bank; go('ben-name'); }
@@ -1371,7 +1409,7 @@
         },
         'npsb-ben': el => {
             const b = BANKS[el.dataset.k];
-            S.npsb = { ...npsbFresh(), bank: b.bank, name: b.name, acct: b.acct, fromBen: true };
+            S.npsb = { ...npsbFresh(b.type || 'bank'), bank: b.bank, name: b.name, acct: b.acct, fromBen: true };
             go('npsb-amount');
         },
         'npsb-proceed': () => { if (!Number(S.npsb.amount)) S.npsb.amount = '5000'; go('npsb-confirm'); },
@@ -1388,18 +1426,19 @@
             inp.type = show ? 'text' : 'password';
             el.innerHTML = icon(show ? 'eye' : 'eye-off'); el.setAttribute('aria-label', show ? 'Hide PIN' : 'Show PIN'); icons();
         },
-        'add-beneficiary': () => { S.ben = benFresh(); go('ben-add'); },
-        'ben-account': () => { S.ben.acct = ($('benAcct').value || '').trim() || '0161234567880'; bankSheet('ben'); },
+        'add-beneficiary': () => { S.ben = benFresh(S.npsb.type); S.benFrom = 'npsb'; go('ben-add'); },
+        'ben-account': () => { S.ben.acct = ($('benAcct').value || '').trim() || npsbType(S.ben.type).sample; bankSheet('ben'); },
         'ben-submit': () => {
-            const b = { bank: S.ben.bank, name: ($('benName').value || '').trim() || S.ben.bank, acct: maskAcct(S.ben.acct) };
+            const b = { type: S.ben.type, bank: S.ben.bank, name: ($('benName').value || '').trim() || S.ben.bank, acct: maskAcct(S.ben.acct) };
             BANKS['b' + Date.now()] = b;
-            S.ben = benFresh();               // the full account number isn't kept
+            S.ben = benFresh(S.ben.type);     // the full account number isn't kept
             emit('beneficiary_added');
             benDonePopup(b);
         },
-        'ben-ok': () => { closeSheet(); S.stack = ['home', 'npsb']; render(); },
-        login: () => { S._login = null; home(); },
-        'first-pin-submit': () => { S._pin1 = S._pin2 = null; markPinSet(); home('Your PIN is set. Next time, log in with it.'); },
+        'ben-ok': () => { closeSheet(); S.stack = S.benFrom === 'npsb' ? ['home', 'npsb-types', 'npsb'] : ['home', 'npsb-types']; render(); },
+        login: () => { S._login = null; S.loginNote = ''; home(); },
+        'first-pin-submit': () => { S._pin1 = S._pin2 = null; S.loginNote = 'Your PIN is set. Log in with it.'; S.stack = ['login']; render(); },
+        logout: () => { closeSheet(); S.loginNote = ''; S.stack = ['login']; render(); },
         profile: () => go('profile'),
         notes: () => go('notes'),
         'notes-read': () => { S.notes.forEach(n => { n.unread = false; }); render(); },
