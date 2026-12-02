@@ -683,6 +683,11 @@
     const pinLine = id => `<div class="pin-line"><span class="pl-lock">${icon('lock')}</span>
         <input id="${id}" type="password" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Enter PIN" aria-label="Wallet PIN">
         <button type="button" class="pl-eye" data-act="pin-eye" data-for="${id}" aria-label="Show PIN">${icon('eye-off')}</button></div>`;
+    // Receiver: the saved name (if any) on top, then the real bank and the account, so the sender can check the bank
+    const last2 = a => String(a).replace(/\D/g, '').slice(-2);
+    const receiverFor = n => receiverBox(n.name || n.bank,
+        (n.name ? n.bank + ' · ' : '') + (n.fromBen ? '••••' + last2(n.acct) : n.acct), n.type);
+    const fmtAmt = v => v ? Number(v).toLocaleString('en-IN') : '';
     const receiverBox = (title, sub, type) => `<div class="rcv">${bankLogo(type)}<div class="rcv-text">${title ? `<b>${esc(title)}</b>` : ''}
         <span class="${title ? '' : 'strong'}">${esc(sub)}</span></div></div>`;
 
@@ -749,16 +754,20 @@
         return {
             title: `${T.name} Transfer-NPSB`, back: true,
             body: `<div class="stack">
-                <div><span class="mini-label">Receiver</span>${n.fromBen ? receiverBox(n.name, n.acct, n.type) : receiverBox('', n.acct, n.type)}</div>
+                <div><span class="mini-label">Receiver</span>${receiverFor(n)}</div>
                 <div class="card amt-card">
                     <div class="amt-pick">
-                        <div class="vchips">${[1000, 2000, 5000, 10000].map(v =>
+                        <label class="amt-label" for="amount">Enter amount</label>
+                        <div class="amt-big"><span>৳</span><input id="amount" inputmode="numeric" autocomplete="off" placeholder="0"
+                            style="width:${Math.max(1, fmtAmt(n.amount).length)}ch" value="${esc(fmtAmt(n.amount))}"></div>
+                        <div class="achips">${[1000, 2000, 5000, 10000].map(v =>
                             `<button type="button" class="chip${String(v) === n.amount ? ' on' : ''}" data-act="chip" data-v="${v}">৳${Number(v).toLocaleString('en-IN')}</button>`).join('')}</div>
-                        <label class="amt-big"><span>৳</span><input id="amount" inputmode="numeric" autocomplete="off" placeholder="0"
-                            aria-label="Amount" value="${esc(n.amount)}"></label>
                     </div>
-                    <div class="bal-line"><span>Available Balance <b>${tk(S.balance)}</b></span>
-                        <button type="button" class="pill-btn" data-act="soon" data-name="Add Money">${icon('circle-plus')}Add Money</button></div>
+                    <div class="amt-meta">
+                        <div><span>NPSB charge</span><b>${tk(NPSB_CHARGE)}</b></div>
+                        <div class="total"><span>Total</span><b id="npsbTotal">${tk((Number(n.amount) || 0) + NPSB_CHARGE)}</b></div>
+                        <div><span>Available balance</span><b>${tk(S.balance)}</b></div>
+                    </div>
                 </div>
                 ${n.fromBen ? '' : `<div class="card save-card"><label class="check"><input type="checkbox" id="npsbSave"${n.save ? ' checked' : ''}><span class="box">${icon('check')}</span>
                     <span>Save ${T.name} as beneficiary</span></label>
@@ -773,7 +782,7 @@
         return {
             title: `${T.name} Transfer-NPSB`, back: true,
             body: `<div class="stack">
-                <div><span class="mini-label">Receiver</span>${receiverBox(n.name, n.acct, n.type)}</div>
+                <div><span class="mini-label">Receiver</span>${receiverFor(n)}</div>
                 <div class="card amt-sum"><span class="mini-label">Amount</span>
                     <div class="amt-line"><b>${tk(amt)}</b><span>৳${amt.toLocaleString('en-IN')}</span><span>+৳${NPSB_CHARGE}(Charge)</span></div></div>
                 <div class="card form-card">
@@ -1359,7 +1368,7 @@
             walletActiveSheet();
         },
         add: () => { closeSheet(); S.add = { amount: '', source: '' }; go('add'); },
-        chip: el => { amtModel().amount = el.dataset.v; $('amount').value = el.dataset.v; syncChips(); setMsg('amountMsg', ''); },
+        chip: el => { amtModel().amount = el.dataset.v; showAmount($('amount')); syncChips(); setMsg('amountMsg', ''); },
         'add-continue': () => {
             // Demo: no checks. Empty amount → ৳25,000 (enough to pay the bill); no source picked → mobile banking
             if (!Number(S.add.amount)) S.add.amount = '25000';
@@ -1402,7 +1411,7 @@
         'npsb-type': el => { S.npsb = npsbFresh(el.dataset.type); go('npsb'); },
         'manage-beneficiary': () => { S.ben = benFresh('bank'); S.benFrom = 'types'; go('ben-add'); },
         // Demo: no checks; an empty account number uses a sample one
-        'npsb-account': () => { S.npsb.acct = ($('npsbAcct').value || '').trim() || npsbType(S.npsb.type).sample; S.npsb.fromBen = false; bankSheet('npsb'); },
+        'npsb-account': () => { S.npsb.acct = ($('npsbAcct').value || '').trim() || npsbType(S.npsb.type).sample; S.npsb.fromBen = false; S.npsb.name = ''; S.npsb.save = false; bankSheet('npsb'); },
         'pick-bank': el => {
             closeSheet();
             if (el.dataset.for === 'ben') { S.ben.bank = el.dataset.bank; go('ben-name'); }
@@ -1461,6 +1470,15 @@
 
     const amtModel = () => view() === 'npsb-amount' ? S.npsb : S.add;
 
+    // The amount field shows 5,000 while the model keeps 5000; on the NPSB screen the total follows it
+    function showAmount(input) {
+        const v = amtModel().amount;
+        if (view() === 'npsb-amount') {
+            input.value = fmtAmt(v);
+            input.style.width = Math.max(1, input.value.length) + 'ch';
+            const t = $('npsbTotal'); if (t) t.textContent = tk((Number(v) || 0) + NPSB_CHARGE);
+        } else input.value = v;
+    }
     function syncChips() {
         document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.v === amtModel().amount));
     }
@@ -1522,8 +1540,8 @@
 
     document.addEventListener('input', e => {
         if (e.target.id !== 'amount') return;
-        e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
-        amtModel().amount = e.target.value;
+        amtModel().amount = e.target.value.replace(/\D/g, '').slice(0, 6);
+        showAmount(e.target);
         syncChips();
         setMsg('amountMsg', '');
     });
