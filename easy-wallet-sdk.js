@@ -28,6 +28,7 @@
  *   - Demo has no input validation: every button works, empty fields fall back to sample values
  *   - "Check status" on a wallet in review always comes back approved
  *   - ?pay=success|pending|failed picks the payment result
+ *   - any code on the "Verify your phone" screen (before the first PIN) is accepted
  *   - any PIN is accepted; with ?edge=1 a PIN ending in 0 counts as wrong (wrong-PIN and lock screens)
  *   - PIN reset and SSLCOMMERZ are shown as hand-off screens that return after a short delay
  * Merchant details come from the host by postMessage ('easywallet:init'), never from the URL.
@@ -115,11 +116,12 @@
         number: S.merchant.mobile,       // masked; the ZCOMMERZ number unless changed here
         numberNote: 'zcommerz',          // zcommerz | verified_now (checked on the link screen just before)
         changed: false, editing: false, pending: '', otpSent: false, resendAt: 0,
+        confirm: false,                  // code sent to the ZCOMMERZ number after "Use this number"
         front: null, back: null,         // { url } object URLs, dropped on submit
         ocr: 'idle',                     // idle | reading | done
         face: 'idle'                     // idle | checking | done
     };
-    // The wallet menu (prototype): Set PIN card → Set PIN → Log in → wallet. Profile › Log out → Log in.
+    // The wallet menu (prototype): Set PIN card → code (OTP) → Set PIN → Log in → wallet. Profile › Log out → Log in.
     // Nothing about the PIN is stored, so every load starts at the Set PIN card.
     try { localStorage.removeItem('easywallet.pinSet'); } catch (e) { /* an older demo kept a flag here; drop it */ }
 
@@ -232,6 +234,20 @@
         return `<div class="pin${center ? ' center' : ''}" id="${id}" role="group" aria-labelledby="${labelId}">
             ${[1, 2, 3, 4, 5].map(i => `<input type="password" inputmode="numeric" maxlength="1" autocomplete="off"
                 aria-label="PIN digit ${i}">`).join('')}</div>`;
+    }
+
+    // 4-digit code: the same card, label row and full-width boxes as the PIN fields
+    function codeField(id, num, { editAct = '', resendAct, showTo = true }) {
+        return `<div class="card pin-card"><div class="pin-field">
+            <div class="pin-label-row"><span class="pin-label" id="${id}Label">Verification code</span><span class="pin-hint">4 digits</span></div>
+            <div class="pin otp" id="${id}" role="group" aria-labelledby="${id}Label">
+                ${[1, 2, 3, 4].map(i => `<input type="text" inputmode="numeric" maxlength="1"
+                    ${i === 1 ? 'autocomplete="one-time-code"' : 'autocomplete="off"'} aria-label="Code digit ${i}">`).join('')}</div>
+            ${errorLine(id + 'Msg')}
+            ${showTo ? `<p class="otp-to">Sent to <b>+88 ${esc(num)}</b>${editAct ? `<button type="button" class="link" data-act="${editAct}">Edit</button>` : ''}</p>` : ''}
+            <div class="resend"><span>Didn't get it?</span><button type="button" id="resendBtn" data-act="${resendAct}" disabled>Resend code</button>
+                <span id="resendT"></span></div>
+        </div></div>`;
     }
 
     // New PIN + confirm (sign-up and PIN reset): one card, boxes across the full width
@@ -455,8 +471,13 @@
     VIEWS['open-number'] = () => {
         const o = S.open;
         let body, foot;
-        if (!o.editing) {
-            const source = o.changed || o.numberNote === 'verified_now' ? 'Verified just now' : 'Your ZCOMMERZ number · verified';
+        const codeCard = (num, act) => codeField('otp', num, { editAct: act, resendAct: 'open-resend' });
+        if (o.confirm) {
+            // The ZCOMMERZ number: a code first, then on to the NID (any code passes in the demo)
+            body = codeCard(o.number, 'open-change');
+            foot = `<button type="button" class="btn btn-primary block" id="verifyBtn" data-act="open-verify">Verify</button>`;
+        } else if (!o.editing) {
+            const source = o.changed || o.numberNote === 'verified_now' ? 'Verified just now' : 'Your ZCOMMERZ number';
             body = `<div class="card num-card">
                     <span class="ic-badge sm">${IC.phone}</span>
                     <div class="num-text"><b>+88 ${esc(o.number)}</b><span class="num-ok">${icon('badge-check')}${source}</span></div>
@@ -473,16 +494,7 @@
             foot = `<button type="button" class="btn btn-primary block" data-act="open-send">Send code</button>
                 <button type="button" class="btn-text muted" data-act="open-keep">Keep my ZCOMMERZ number</button>`;
         } else {
-            body = `<div class="card">
-                    <p class="otp-to" id="otpLabel">Enter the 4-digit code sent to <b>+88 ${esc(o.pending)}</b>
-                        <button type="button" class="link" data-act="open-edit-number">Edit</button></p>
-                    <div class="pin otp" id="otp" role="group" aria-labelledby="otpLabel">
-                        ${[1, 2, 3, 4].map(i => `<input type="text" inputmode="numeric" maxlength="1"
-                            ${i === 1 ? 'autocomplete="one-time-code"' : 'autocomplete="off"'} aria-label="Code digit ${i}">`).join('')}</div>
-                    ${errorLine('otpMsg')}
-                    <div class="resend"><button type="button" id="resendBtn" data-act="open-resend" disabled>${icon('rotate-ccw')}Resend code</button>
-                        <span id="resendT"></span></div>
-                </div>`;
+            body = codeCard(o.pending, 'open-edit-number');
             foot = `<button type="button" class="btn btn-primary block" id="verifyBtn" data-act="open-verify">Verify</button>
                 <button type="button" class="btn-text muted" data-act="open-keep">Keep my ZCOMMERZ number</button>`;
         }
@@ -611,12 +623,12 @@
     }
 
     // Resend countdown for the number code
-    function tickResend() {
+    function tickResend(src = S.open) {
         clearInterval(S._resendIv);
         const upd = () => {
             const btn = $('resendBtn'), label = $('resendT');
             if (!btn) { clearInterval(S._resendIv); return; }
-            const left = Math.ceil((S.open.resendAt - Date.now()) / 1000);
+            const left = Math.ceil((src.resendAt - Date.now()) / 1000);
             btn.disabled = left > 0;
             label.textContent = left > 0 ? 'in 00:' + String(left).padStart(2, '0') : '';
             if (left <= 0) clearInterval(S._resendIv);
@@ -878,29 +890,41 @@
         </div>`
     });
 
-    // --- Set PIN landing (only while no PIN is set): "Your wallet is ready" → Set Your PIN → PIN screen ---
+    // --- Set PIN landing (only while no PIN is set): "Your wallet is ready" → Set Your PIN → code → PIN screen ---
     VIEWS.landing = () => ({
         title: 'Easy Wallet',
         body: `<div class="stack">
             <div class="wallet ready-card"><img class="wallet-mark" src="assets/images/cashbaba-icon.svg" alt="">
                 <div class="ready-row"><span class="ready-ic">${IC.wallet}</span>
-                    <div><h2>Your wallet is ready</h2><p>Set PIN to start using your wallet.</p></div></div>
+                    <div><h2>Your wallet is ready</h2><p>We'll send a code to <b>+88 ${esc(S.merchant.mobile)}</b>, then you set your PIN.</p></div></div>
                 <button type="button" class="ready-btn" data-act="landing-set-pin">${icon('lock')}Set your PIN</button>
             </div>
         </div>`
     });
 
-    // --- First time in the wallet: set the PIN ---
-    VIEWS['first-pin'] = () => ({
-        title: 'Set wallet PIN', back: true,
+    // --- First time in the wallet: a code to the wallet number first, then the PIN (web SDK: OTP before PIN) ---
+    VIEWS['first-otp'] = () => ({
+        title: 'Set wallet PIN', back: true, progress: 1, steps: 2,
         body: `<div class="stack">
-            <div class="step-head"><span class="brand-line">${logo}Welcome to Easy Wallet</span>
-                <h2>Set your wallet PIN</h2>
-                <p>You'll use this 5-digit PIN to log in and approve every payment. Never share it with anyone.</p></div>
+            <div class="step-head"><span class="ic-badge head-ic">${IC.phone}</span><h2>Verify your phone</h2>
+                <p>Enter the code we sent to <b>+88 ${esc(S.merchant.mobile)}</b></p></div>
+            ${codeField('firstOtp', S.merchant.mobile, { resendAct: 'first-otp-resend', showTo: false })}
+            <p class="secure">${icon('shield-check')}We check it's you before you set a PIN.</p>
+        </div>`,
+        foot: `<button type="button" class="btn btn-primary block" data-act="first-otp-verify">Verify</button>`
+    });
+
+    // --- First time in the wallet: set the PIN (after the code is verified) ---
+    VIEWS['first-pin'] = () => ({
+        title: 'Set wallet PIN', back: true, progress: 2, steps: 2,
+        body: `<div class="stack">
+            <div class="step-head"><span class="ic-badge head-ic">${icon('lock-keyhole')}</span><h2>Set your wallet PIN</h2>
+                <p>You'll use it to log in and approve every payment.</p></div>
             ${newPinFields()}
-            <div class="note-box">${icon('shield-check')}
+            <div class="note-box">${icon('info')}
                 <div><b>Avoid easy PINs</b><ul><li>Digits in order, like 12345 or 54321</li>
                     <li>The same digit, like 11111</li><li>Part of your birth date or mobile number</li></ul></div></div>
+            <p class="secure">${icon('shield-check')}Never share your PIN, not even with Easy Wallet staff.</p>
         </div>`,
         foot: `<button type="button" class="btn btn-primary block" id="setPinBtn" data-act="first-pin-submit">Set PIN</button>`
     });
@@ -1292,14 +1316,21 @@
             <button type="button" class="btn btn-primary block" data-act="setup">${icon('arrow-up-right')}Set up in Payments</button>`),
         qr: () => soonSheet('QR Payment'),
         'tab-home': () => home(),
-        'landing-set-pin': () => go('first-pin'),
+        'landing-set-pin': () => { S.firstOtp = { resendAt: Date.now() + 30000 }; go('first-otp'); },
+        'first-otp-resend': () => { S.firstOtp.resendAt = Date.now() + 30000; S._fotp.clear(); setMsg('firstOtpMsg', ''); tickResend(S.firstOtp); },
+        // Demo: any code counts as valid. The PIN screen replaces this one, so Back from it returns to the wallet card
+        'first-otp-verify': () => {
+            clearInterval(S._resendIv);
+            S._fotp = null;
+            go('first-pin', { replace: true });
+        },
         'tab-history': () => { closeSheet(); S.stack = ['history']; render(); },
         // Back on the wallet home leaves the wallet: the host decides where to (standalone: browser back)
         exit: () => { if (embedded) post('request', { name: 'close' }); else history.back(); },
         // ---- Open a new wallet ----
         'open-cancel': () => { if (embedded) post('request', { name: 'cancel_open' }); else home(); },
         'open-agree': () => go('open-number'),
-        'open-change': () => { Object.assign(S.open, { editing: true, otpSent: false, pending: '' }); render(); $('openMobile').focus(); },
+        'open-change': () => { clearInterval(S._resendIv); Object.assign(S.open, { confirm: false, editing: true, otpSent: false, pending: '' }); render(); $('openMobile').focus(); },
         'open-keep': () => { clearInterval(S._resendIv); Object.assign(S.open, { editing: false, otpSent: false, pending: '' }); render(); },
         'open-send': () => {
             const v = ($('openMobile').value || '').trim() || '01800000000';   // demo: any number, sample if empty
@@ -1311,11 +1342,18 @@
         'open-resend': () => { S.open.resendAt = Date.now() + 30000; S._otp.clear(); tickResend(); },
         'open-verify': () => {
             clearInterval(S._resendIv);
+            S._otp = null;
+            if (S.open.confirm) { S.open.confirm = false; go('open-nid'); return; }
             Object.assign(S.open, { number: maskNum(S.open.pending), changed: true, editing: false, otpSent: false, pending: '' });
             S._otp = null;
             render();
         },
-        'open-use-number': () => { if (!S.open.editing) go('open-nid'); },
+        'open-use-number': () => {
+            if (S.open.editing) return;
+            if (S.open.changed || S.open.numberNote === 'verified_now') { go('open-nid'); return; }   // already verified by code
+            Object.assign(S.open, { confirm: true, resendAt: Date.now() + 30000 });
+            render();
+        },
         'open-nid-next': () => go('open-nid-review'),
         'open-details-ok': () => go('open-face'),
         'open-face-start': () => {
@@ -1538,6 +1576,7 @@
         if (e.key === 'Enter' && e.target.id === 'benAcct') ACTIONS['ben-account']();
         if (e.key === 'Enter' && e.target.id === 'openMobile') ACTIONS['open-send']();
         if (e.key === 'Enter' && e.target.closest && e.target.closest('#otp')) ACTIONS['open-verify']();
+        if (e.key === 'Enter' && e.target.closest && e.target.closest('#firstOtp')) ACTIONS['first-otp-verify']();
     });
 
     document.addEventListener('input', e => {
@@ -1576,10 +1615,11 @@
             ? `<button type="button" class="hd-back" data-act="${v.backAct || 'back'}" aria-label="Back">${icon('arrow-left')}</button>`
             : `<span class="hd-logo">${logo}</span>`;
         const close = S.closable ? `<button type="button" class="hd-close" data-act="host-close" aria-label="Close">${icon('x')}</button>` : '';
-        const right = (v.progress ? `<span class="hd-step">Step ${v.progress} of ${OPEN_STEPS}</span>`
+        const total = v.steps || OPEN_STEPS;
+        const right = (v.progress ? `<span class="hd-step">Step ${v.progress} of ${total}</span>`
             : v.headRight || `<span class="hd-secure">${icon('shield-check')}Secured</span>`) + close;
-        const steps = v.progress ? `<div class="hd-steps" role="progressbar" aria-label="Sign-up progress" aria-valuemin="1"
-            aria-valuemax="${OPEN_STEPS}" aria-valuenow="${v.progress}">${Array.from({ length: OPEN_STEPS }, (_, i) =>
+        const steps = v.progress ? `<div class="hd-steps" role="progressbar" aria-label="${v.steps ? 'Progress' : 'Sign-up progress'}" aria-valuemin="1"
+            aria-valuemax="${total}" aria-valuenow="${v.progress}">${Array.from({ length: total }, (_, i) =>
                 `<span${i < v.progress ? ' class="on"' : ''}></span>`).join('')}</div>` : '';
         const header = v.homeHead
             ? `<header class="hd"><div class="inner">
@@ -1606,9 +1646,14 @@
         if (sheetEl) app.querySelector('.frame').appendChild(sheetEl);   // keep an open sheet on re-render
         app.dataset.view = view();
         if (keepScroll) app.querySelector('.bd').scrollTop = keepScroll;
-        if (view() === 'open-number' && S.open.otpSent) {
+        if (view() === 'open-number' && (S.open.otpSent || S.open.confirm)) {
             S._otp = wirePin($('otp'), () => {});
             tickResend();
+        }
+        if (view() === 'first-otp') {
+            S._fotp = wirePin($('firstOtp'), () => setMsg('firstOtpMsg', ''));
+            S._fotp.focus();
+            tickResend(S.firstOtp);
         }
         if (view() === 'open-nid-review' && S.open.ocr === 'idle') readNid();
         if (view() === 'home') wirePromo();
