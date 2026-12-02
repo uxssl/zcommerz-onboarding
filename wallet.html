@@ -28,30 +28,6 @@
                     </div>
 
                     <div class="ew-host">
-                        <!-- Prototype only: lets the team demo every wallet state. Not part of the SDK; remove in production. -->
-                        <div class="ew-demo" role="group" aria-label="Prototype controls">
-                            <span class="ew-demo-tag"><i data-lucide="flask-conical"></i>Prototype</span>
-                            <label>State
-                                <select id="demoState">
-                                    <option value="none">Not set up</option>
-                                    <option value="in_review">In review (new wallet)</option>
-                                    <option value="pin_pending">Approved, PIN not set</option>
-                                    <option value="active">Active (linked)</option>
-                                    <option value="low_balance">Low balance</option>
-                                    <option value="paused">Service paused</option>
-                                    <option value="locked">Locked</option>
-                                </select>
-                            </label>
-                            <label>Payment
-                                <select id="demoPay">
-                                    <option value="success">Success</option>
-                                    <option value="pending">Pending</option>
-                                    <option value="failed">Failed</option>
-                                </select>
-                            </label>
-                            <span class="ew-demo-hint">PIN ending in 0 = wrong PIN</span>
-                        </div>
-
                         <!-- The Easy Wallet SDK runs inside this box. Developers only swap the iframe src
                              for the real SDK URL; the box sets the widget's size (reference 420 × 720). -->
                         <div class="ew-frame-box">
@@ -72,24 +48,14 @@
     <script>
         (function () {
             const frame = document.getElementById('ewFrame');
-            const stateSel = document.getElementById('demoState');
-            const paySel = document.getElementById('demoPay');
-            // Demo controls only pick which prototype state to show; no personal data goes in the URL
-            const qs = new URLSearchParams(location.search);
-            if (qs.get('state')) stateSel.value = qs.get('state');
-            if (qs.get('pay')) paySel.value = qs.get('pay');
-
-            function load() {
-                EasyWalletHost.load(frame, {
-                    state: stateSel.value,
-                    pay: paySel.value,
-                    // Linking or opening a wallet lives on the Payments page
-                    onSetup: () => { location.href = 'payments.html'; }
-                });
-            }
-            stateSel.addEventListener('change', load);
-            paySel.addEventListener('change', load);
-            load();
+            // Always the full wallet, no set-up states here. ?state=new (from the Dashboard, for a wallet
+            // just opened) starts it at ৳0; otherwise it shows the demo wallet.
+            const isNew = new URLSearchParams(location.search).get('state') === 'new';
+            EasyWalletHost.load(frame, {
+                state: isNew ? 'new' : 'active',
+                // The wallet's own back arrow leaves the wallet
+                onRequest: name => { if (name === 'close') location.href = 'dashboard.html'; }
+            });
 
             if (window.lucide) lucide.createIcons({ attrs: { 'stroke-width': 1.75 } });
         })();

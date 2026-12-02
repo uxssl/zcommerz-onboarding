@@ -8,21 +8,27 @@
  * its host). The host only sets the iframe's width and height.
  *
  *   Home (wallet card by state + due bill + recent activity)
- *   Getting a wallet happens on the Payments page (easy-wallet.js): "link my wallet" or "open a
- *   new wallet". The wallet flow picks up from that result:
- *     linked  → wallet active
- *     opened  → in review → approved → set 5-digit PIN → wallet active
+ *   Getting a wallet starts on the Payments page (easy-wallet.js): "link my wallet" stays there;
+ *   "open a new wallet" loads this SDK with ?start=open for Easy Wallet's own sign-up, one clean
+ *   journey like the IDCOL × CashBaba Figma:
+ *     terms → wallet number (ZCOMMERZ number, can be changed with a code) → NID front + back
+ *     (one screen) → check NID details → selfie → set 5-digit PIN → "You're all set!" → wallet live
+ *   The NID photos, selfie and PIN stay in this frame; the host only hears 'wallet_opened' with
+ *   the masked number. Linked → wallet active. Opened → wallet active with a ৳0 balance.
  *   Add money:   amount + source → confirm → SSLCOMMERZ → money added
  *   Pay a bill:  summary + method → wallet PIN → processing → success / pending / failed
  *   Edge cases:  low balance, wrong PIN (3 tries), wallet locked → reset PIN, service paused
  *
  * Prototype only. Nothing is saved; the PIN is never kept, logged or sent anywhere.
  * Prototype stand-ins (to replace with the real Easy Wallet API):
- *   - ?state=none|in_review|pin_pending|active|low_balance|paused|locked picks the starting wallet state
- *     (the Payments page sends active after a link, in_review after a new wallet)
+ *   - ?state=none|new|active picks the starting wallet (Payments sends active after a link,
+ *     new after a new wallet). Edge states for testing only: in_review, pin_pending, low_balance,
+ *     paused, locked — no demo controls show them in the journey.
+ *   - ?start=open starts on the sign-up; NID reading and the selfie match are simulated
+ *   - Demo has no input validation: every button works, empty fields fall back to sample values
  *   - "Check status" on a wallet in review always comes back approved
  *   - ?pay=success|pending|failed picks the payment result
- *   - a PIN ending in 0 counts as a wrong PIN, so the wrong-PIN and lock screens can be demoed
+ *   - any PIN is accepted; with ?edge=1 a PIN ending in 0 counts as wrong (wrong-PIN and lock screens)
  *   - PIN reset and SSLCOMMERZ are shown as hand-off screens that return after a short delay
  * Merchant details come from the host by postMessage ('easywallet:init'), never from the URL.
  */
@@ -30,8 +36,9 @@
     const params = new URLSearchParams(location.search);
     const DEMO_STATE = params.get('state') || 'none';
     const PAY_RESULT = params.get('pay') || 'success';
+    const EDGE = params.has('edge');      // testing only: wrong-PIN rule
     const MAX_PIN_TRIES = 3;
-    // Easy Wallet per-transaction limits for adding money (assumption until CashBaba confirms)
+    // Easy Wallet per-transaction limits for adding money (assumption until Easy Wallet confirms)
     const ADD_MIN = 50;
     const ADD_MAX = 25000;
 
@@ -77,6 +84,7 @@
         const added = (amt, days, src) => ({ dir: 'in', kind: 'add', title: 'Money added', meta: SOURCES[src].label + ' · ' + dateStr(-days), amount: amt });
         const map = {
             none: () => {},
+            new: () => { S.wallet = 'active'; S.balance = 0; },
             in_review: () => { S.wallet = 'in_review'; },
             pin_pending: () => { S.wallet = 'pin_pending'; },
             active: () => { S.wallet = 'active'; S.balance = 25200; S.txns = [added(20000, 3, 'card'), added(5200, 17, 'mfs')]; },
@@ -86,6 +94,19 @@
         };
         (map[DEMO_STATE] || map.none)();
     })();
+
+    // Open a new wallet (?start=open). Nothing here is saved or sent to the host except the outcome.
+    S.open = {
+        terms: false,
+        number: S.merchant.mobile,       // masked; the ZCOMMERZ number unless changed here
+        numberNote: 'zcommerz',          // zcommerz | verified_now (checked on the link screen just before)
+        changed: false, editing: false, pending: '', otpSent: false, resendAt: 0,
+        front: null, back: null,         // { url } object URLs, dropped on submit
+        ocr: 'idle',                     // idle | reading | done
+        face: 'idle'                     // idle | checking | done
+    };
+    if (params.get('start') === 'open') S.stack = ['open-terms'];
+    S.npsb = {};
 
     // ---------- helpers ----------
     const app = document.getElementById('app');
@@ -145,6 +166,10 @@
         if (m.owner) S.merchant.owner = String(m.owner);
         if (m.store) S.merchant.store = String(m.store);
         if (m.mobile) S.merchant.mobile = String(m.mobile);
+        if (m.mobile && !S.open.changed) S.open.number = String(m.mobile);
+        if (e.data.numberNote) S.open.numberNote = String(e.data.numberNote);
+        // In a host's dialog (Dashboard setup), the close button lives in this header
+        S.closable = !!e.data.closable;
         render();
     });
 
@@ -180,90 +205,106 @@
                 aria-label="PIN digit ${i}">`).join('')}</div>`;
     }
 
+    // New PIN + confirm (sign-up and PIN reset): one card, boxes across the full width
+    function newPinFields(change = false) {
+        const field = (id, label) => `<div class="pin-field">
+            <div class="pin-label-row"><span class="pin-label" id="${id}Label">${label}</span><span class="pin-hint">5 digits</span></div>
+            ${pinBoxes(id, id + 'Label')}${errorLine(id + 'Msg')}</div>`;
+        return `<div class="card pin-card">${field('pin1', change ? 'New PIN' : 'Enter PIN')}${field('pin2', change ? 'Confirm new PIN' : 'Confirm PIN')}</div>`;
+    }
+
     // ---------- views: each returns { title, back, body, foot, center } ----------
     const VIEWS = {};
 
+    // ---------- Home: the CashBaba wallet screen ("Current sdk" in the IDCOL Figma) ----------
+    // Header (back · Powered by Easy Wallet · avatar), balance card with three actions, four services,
+    // a promo carousel, and a bottom bar (Home · QR Payment · History).
+    const initials = name => String(name).split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    const cbWord = `<span class="cb-word">${logo}<b>Easy Wallet</b></span>`;
+    // Whole taka without decimals (৳ 60,000), paisa only when there are any
+    const tkHome = n => '৳ ' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+
+    // Not in this release: they stay on the home for the design and open "Coming soon".
+    // (Transactions live in the History tab; Change PIN and Reset PIN in Profile.)
+    const SERVICES = [
+        { act: 'soon', name: 'Top Up', sub: 'Mobile recharge', ic: 'smartphone', tone: 'purple' },
+        { act: 'soon', name: 'Pay Bill', sub: 'Utility bills', ic: 'receipt-text', tone: 'blue' },
+        { act: 'soon', name: 'Card', sub: 'Manage cards', ic: 'credit-card', tone: 'teal' },
+        { act: 'soon', name: 'Link Bank', sub: 'Link a bank', ic: 'landmark', tone: 'pink' }
+    ];
+    const PROMOS = [
+        ['One wallet. for all payment.', 'Bills, top-ups, cards & more — bill payments in one secure place.'],
+        ['Pay ZCOMMERZ with your PIN', 'Renew your plan and pay other bills in a few taps.'],
+        ['Add money in seconds', 'Top up from bKash, Nagad, Rocket or any card.']
+    ];
+    const PROMO_ART = `<svg viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="12" y="9" width="34" height="44" rx="4" fill="#fff" stroke="#c9d8f6"/>
+        <rect x="12" y="9" width="34" height="8" rx="4" fill="#2f6fe8"/>
+        <rect x="17" y="23" width="20" height="3" rx="1.5" fill="#9db8f0"/><rect x="17" y="30" width="24" height="3" rx="1.5" fill="#c9d8f6"/>
+        <rect x="17" y="37" width="16" height="3" rx="1.5" fill="#c9d8f6"/>
+        <circle cx="46" cy="44" r="10" fill="#2f6fe8" stroke="#fff" stroke-width="2.5"/>
+        ${TAKA(46, 48.6, 12).replace('fill="currentColor"', 'fill="#fff"')}
+        <circle cx="56" cy="18" r="1.6" fill="#9db8f0"/><circle cx="8" cy="40" r="1.6" fill="#9db8f0"/></svg>`;
+
     VIEWS.home = () => ({
-        title: 'Your wallet', home: true,
-        body: `<div class="stack">
+        title: 'Your wallet', homeHead: true, nav: 'home',
+        body: `<div class="stack home">
             ${S.toast ? `<div class="toast">${icon('circle-check')}<span>${esc(S.toast)}</span></div>` : ''}
-            ${walletCard()}
-            ${billCard()}
-            <div class="card">${activity(3)}</div>
+            ${balanceCard()}
+            <div class="svc-grid${S.wallet === 'active' ? '' : ' off'}">${SERVICES.map(v => `
+                <button type="button" class="svc" data-act="${S.wallet === 'active' ? v.act : 'setup-first'}" data-name="${v.name}">
+                    <span class="svc-ic ${v.tone}">${icon(v.ic)}</span>
+                    <span class="svc-text"><b>${v.name}</b><span>${v.sub}</span></span>
+                </button>`).join('')}</div>
+            <div class="promo-wrap">
+                <div class="promo" id="promo">${PROMOS.map(([t, d]) => `
+                    <div class="promo-slide"><div class="promo-text"><h3>${t}</h3><p>${d}</p></div>
+                        <span class="promo-art">${PROMO_ART}</span></div>`).join('')}</div>
+                <div class="dots" aria-hidden="true">${PROMOS.map((_, i) => `<span${i === 0 ? ' class="on"' : ''}></span>`).join('')}</div>
+            </div>
         </div>`
     });
 
-    function walletCard() {
-        const brand = `<span class="wallet-brand"><span class="logo">${logo}</span>Easy Wallet</span>`;
-        const top = right => `<div class="wallet-top">${brand}${right || `<span class="wallet-num">${esc(S.merchant.mobile)}</span>`}</div>`;
-        const cta = (ic, tone, title, text) => `<div class="wallet-cta"><span class="ic-badge ${tone}">${ic}</span>
-            <div><h3>${title}</h3><p>${text}</p></div></div>`;
-
+    // The blue balance card. Before the wallet is active it carries what to do next instead.
+    function balanceCard() {
+        const mark = `<img class="bal-mark" src="assets/images/cashbaba-icon.svg" alt="">`;
+        if (S.wallet === 'active') {
+            const amount = S.hideBalance ? '<span class="bal-dots" aria-label="Hidden">৳ ••••••</span>' : tkHome(S.balance);
+            // Not in this release: opens "Coming soon"
+            const act = (name, ic, label, soon) => `<button type="button" class="bal-act" data-act="${soon ? 'soon' : name}"
+                data-name="${label}"><span class="bal-btn">${icon(ic)}</span>${label}</button>`;
+            return `<div class="bal-card">${mark}
+                <div class="bal-label">Total Balance</div>
+                <div class="bal-row"><span class="bal-amt">${amount}</span>
+                    <button type="button" class="bal-eye" data-act="toggle-balance" aria-pressed="${!S.hideBalance}"
+                        aria-label="${S.hideBalance ? 'Show balance' : 'Hide balance'}">${icon(S.hideBalance ? 'eye' : 'eye-off')}</button></div>
+                <div class="bal-acts">
+                    ${act('add', 'plus', 'Add Money', true)}
+                    ${act('pay', 'arrow-up-right', 'Pay ZCOMMERZ', true)}
+                    ${act('npsb', 'arrow-left-right', 'NPSB Transfer')}
+                </div></div>`;
+        }
+        const cta = (pill, title, text, btn) => `<div class="bal-card cta">${mark}
+            <span class="bal-pill"><span class="dot"></span>${pill}</span>
+            <h3>${title}</h3><p>${text}</p>${btn || ''}</div>`;
+        const btn = (act, ic, label) => `<button type="button" class="btn btn-white block" data-act="${act}">${icon(ic)}${label}</button>`;
         switch (S.wallet) {
-            case 'active': {
-                const amount = S.hideBalance
-                    ? '<span class="cur">৳</span><span class="dots" aria-label="Hidden">••••••</span>'
-                    : `<span class="cur">৳</span>${tk(S.balance).slice(1)}`;
-                const initials = S.merchant.store.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
-                const act = (name, ic, label) => `<button type="button" class="wa" data-act="${name}"><span class="ic">${ic}</span>${label}</button>`;
-                return `<div class="wallet">
-                    <div class="wallet-top">
-                        <span class="store-chip"><span class="mono">${esc(initials)}</span>
-                            <span><b>${esc(S.merchant.store)}</b><small>${esc(S.merchant.mobile)}</small></span></span>
-                        <span class="powered">Powered by ${logo}<b>Easy Wallet</b></span>
-                    </div>
-                    <div class="wallet-label">Available balance</div>
-                    <div class="wallet-balance"><span class="amt">${amount}</span>
-                        <button type="button" class="reveal" data-act="toggle-balance" aria-pressed="${!S.hideBalance}"
-                            aria-label="${S.hideBalance ? 'Show balance' : 'Hide balance'}">${icon(S.hideBalance ? 'eye' : 'eye-off')}</button>
-                    </div>
-                    <div class="wallet-actions">
-                        ${act('add', IC.addMoney, 'Add money')}
-                        ${act('pay', IC.payBill, 'Pay bill')}
-                        ${act('transfer', IC.bank, 'Bank transfer')}
-                        ${act('history', IC.history, 'History')}
-                    </div></div>`;
-            }
-            case 'in_review':
-                return `<div class="wallet muted">${top('<span class="pill warn"><span class="dot"></span>In review</span>')}
-                    ${cta(icon('clock'), 'amber', 'Your wallet is being reviewed',
-                        'Easy Wallet is checking your NID and details. We\'ll let you know once it\'s approved.')}
-                    <button type="button" class="btn btn-outline block" data-act="check-status">${icon('rotate-ccw')}Check status</button></div>`;
-            case 'pin_pending':
-                return `<div class="wallet">${top('<span class="pill onbrand"><span class="dot"></span>PIN not set</span>')}
-                    ${cta(icon('key-round'), 'frost', 'Your wallet is approved', 'Set a 5-digit PIN to start using it.')}
-                    <button type="button" class="btn btn-white block" data-act="set-pin">${icon('lock')}Set PIN</button></div>`;
-            case 'paused':
-                return `<div class="wallet muted">${top('<span class="pill warn"><span class="dot"></span>Paused</span>')}
-                    ${cta(icon('circle-pause'), 'amber', 'Wallet service is paused for now',
-                        'Your balance is safe. You can still pay with card or mobile banking.')}</div>`;
-            case 'locked':
-                return `<div class="wallet muted">${top('<span class="pill danger"><span class="dot"></span>Locked</span>')}
-                    ${cta(icon('lock'), 'red', 'Wallet locked',
-                        'A wrong PIN was entered 3 times. Reset your PIN to unlock the wallet.')}
-                    <button type="button" class="btn btn-primary block" data-act="reset-pin">${icon('key-round')}Reset PIN</button></div>`;
-            default:
-                return `<div class="wallet muted">${top('<span class="pill muted"><span class="dot"></span>Not set up</span>')}
-                    ${cta(IC.wallet, 'indigo', 'Set up Easy Wallet',
-                        'Link your Easy Wallet or open a new one in Payments. Then pay your ZCOMMERZ bills with just your PIN.')}
-                    <button type="button" class="btn btn-primary block" data-act="setup">${icon('arrow-up-right')}Set up in Payments</button></div>`;
+            case 'in_review': return cta('In review', 'Your wallet is being reviewed',
+                'Easy Wallet is checking your NID and details. We\'ll let you know once it\'s approved.', btn('check-status', 'rotate-ccw', 'Check status'));
+            case 'pin_pending': return cta('PIN not set', 'Your wallet is approved', 'Set a 5-digit PIN to start using it.', btn('set-pin', 'lock', 'Set PIN'));
+            case 'paused': return cta('Paused', 'Wallet service is paused for now', 'Your balance is safe. You can still pay with card or mobile banking.');
+            case 'locked': return cta('Locked', 'Wallet locked', 'A wrong PIN was entered 3 times. Reset your PIN to unlock the wallet.', btn('reset-pin', 'key-round', 'Reset PIN'));
+            default: return cta('Not set up', 'Set up Easy Wallet',
+                'Link your Easy Wallet or open a new one in Payments. Then pay your ZCOMMERZ bills with just your PIN.', btn('setup', 'arrow-up-right', 'Set up in Payments'));
         }
     }
 
-    function billCard() {
-        if (S.due.paid) {
-            return `<div class="card bill"><span class="ic-badge sm green">${icon('check')}</span>
-                <div class="bill-text"><b>No bills due</b><span>Your next bill will show up here.</span></div></div>`;
-        }
-        const days = Math.ceil((S.due.date - Date.now()) / 864e5);
-        const due = days < 0 ? '<span class="due-tag danger">Overdue</span>'
-            : `<span class="due-tag">${days === 0 ? 'Due today' : `Due in ${days} day${days === 1 ? '' : 's'}`}</span>`;
-        return `<div class="card bill">
-            <span class="ic-badge sm green">${IC.payBill}</span>
-            <div class="bill-text"><b>${esc(S.due.title)}</b><span>${due} · ${esc(S.due.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}</span></div>
-            <div class="bill-right"><span class="bill-amt">${tk(S.due.amount)}</span>
-                <button type="button" class="btn btn-primary btn-xs" data-act="pay">Pay now</button></div>
-        </div>`;
+    // A service that isn't in this prototype yet
+    function soonSheet(name) {
+        openSheet(`${sheetHead(`<h3>${esc(name)}</h3>`)}
+            <div class="status" style="padding:4px 0 6px"><div class="status-ic soon">${icon('sparkles')}</div>
+                <h2>Coming soon</h2><p>${esc(name)} is on its way to Easy Wallet. You'll see it here once it's ready.</p></div>
+            <button type="button" class="btn btn-primary block" style="margin-top:16px" data-act="close-sheet">OK</button>`);
     }
 
     // Same colour and icon for the same kind of money movement everywhere
@@ -288,7 +329,7 @@
                 <span class="txn-amt ${t.dir}">${t.dir === 'in' ? '+' : '−'}${tk(t.amount)}</span></div>`).join('');
     }
 
-    VIEWS.history = () => ({ title: 'History', back: true, body: `<div class="card">${activity(0)}</div>` });
+    VIEWS.history = () => ({ title: 'History', nav: 'history', body: `<div class="card">${activity(0)}</div>` });
 
     // --- Reset PIN: Easy Wallet confirms it's the owner (hand-off), then back here to set a new PIN ---
     VIEWS.ekyc = () => ({
@@ -315,15 +356,241 @@
                 <div class="step-head">${reset ? '' : `<span class="brand-line">${logo}Wallet approved</span>`}
                     <h2>${reset ? 'Set a new 5-digit PIN' : 'Set a 5-digit PIN'}</h2>
                     <p>You'll use this PIN to approve every payment. Never share it with anyone.</p></div>
-                <div><span class="pin-label" id="pin1Label">Enter PIN</span>${pinBoxes('pin1', 'pin1Label')}${errorLine('pin1Msg')}</div>
-                <div><span class="pin-label" id="pin2Label">Confirm PIN</span>${pinBoxes('pin2', 'pin2Label')}${errorLine('pin2Msg')}</div>
+                ${newPinFields()}
                 <div class="note-box">${icon('shield-check')}
                     <div><b>Avoid easy PINs</b><ul><li>Digits in order, like 12345 or 54321</li>
                         <li>The same digit, like 11111</li><li>Part of your birth date or mobile number</li></ul></div></div>
             </div>`,
-            foot: `<button type="button" class="btn btn-primary block" id="setPinBtn" data-act="set-pin-submit" disabled>Set PIN</button>`
+            foot: `<button type="button" class="btn btn-primary block" id="setPinBtn" data-act="set-pin-submit">Set PIN</button>`
         };
     };
+
+    // ---------- Open a new wallet: terms → number → NID → details → selfie ----------
+    const OPEN_TITLE = 'Open Easy Wallet';
+    const OPEN_STEPS = 5;                 // terms · number · NID · selfie · PIN
+    const maskNum = n => n.length === 11 ? n.slice(0, 3) + '••••' + n.slice(-4) : n;
+    const TERMS = [
+        ['1. About this service', 'Easy Wallet is a merchant wallet offered with ZCOMMERZ. It lets you take online payments in your store without a trade license.'],
+        ['2. Sharing your information', 'You allow ZCOMMERZ to share your name, mobile number and store details with Easy Wallet. Your NID photos and selfie go only to Easy Wallet for e-KYC, as Bangladesh Bank requires.'],
+        ['3. NID and face verification', 'You\'ll upload both sides of your NID and take a selfie, which is matched with your NID photo. Photos are encrypted and never shown to your customers.'],
+        ['4. Review and approval', 'Easy Wallet reviews every application. Your store can take wallet payments only after approval.'],
+        ['5. Your wallet PIN', 'Once approved, you\'ll set a 5-digit PIN. Never share it with anyone, including ZCOMMERZ or Easy Wallet staff.']
+    ];
+    // NID illustrations: a tilted card on a soft shadow, with a few sparkles around it.
+    // Front has the photo; back has a chip, text and a signature. No barcode.
+    const nidArt = (tilt, inner) => `<svg class="nid-art" viewBox="0 0 120 84" aria-hidden="true">
+        <ellipse cx="60" cy="77" rx="38" ry="4" fill="#dfe6f7"/>
+        <circle cx="16" cy="22" r="3" fill="#c7d6fb"/><circle cx="106" cy="16" r="2.2" fill="#f6c86b"/>
+        <circle cx="12" cy="56" r="1.8" fill="#f6c86b"/>
+        <path d="M104 52l1.4 3.2 3.2 1.4-3.2 1.4-1.4 3.2-1.4-3.2-3.2-1.4 3.2-1.4z" fill="#9db8f0"/>
+        <path d="M22 6l1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1z" fill="#9db8f0"/>
+        <g transform="rotate(${tilt} 60 42)">
+            <rect x="19" y="15" width="82" height="54" rx="8" fill="#fff" stroke="#cdd7f2" stroke-width="1.4"/>
+            <path d="M19 23a8 8 0 0 1 8-8h66a8 8 0 0 1 8 8v3H19z" fill="#2f6fe8"/>
+            <rect x="27" y="18.5" width="24" height="3" rx="1.5" fill="#fff" fill-opacity=".85"/>
+            <circle cx="93" cy="20" r="2.2" fill="#fff" fill-opacity=".85"/>
+            ${inner}
+        </g></svg>`;
+    const NID_ART = {
+        front: nidArt(-6, `<rect x="27" y="32" width="22" height="28" rx="4" fill="#e8f0fd"/>
+            <circle cx="38" cy="41.5" r="5" fill="#9db8f0"/><path d="M30 58.5c1.4-5 4.5-7.2 8-7.2s6.6 2.2 8 7.2z" fill="#9db8f0"/>
+            <rect x="55" y="34" width="37" height="4" rx="2" fill="#cfd8f0"/><rect x="55" y="43" width="28" height="4" rx="2" fill="#cfd8f0"/>
+            <rect x="55" y="52" width="33" height="4" rx="2" fill="#e3e9f8"/>`),
+        back: nidArt(6, `<rect x="27" y="32" width="17" height="13" rx="3" fill="#f6c86b"/>
+            <path d="M27 38.5h17M35.5 32v13" stroke="#e0a93a" stroke-width="1"/>
+            <rect x="50" y="33" width="42" height="4" rx="2" fill="#cfd8f0"/><rect x="50" y="42" width="32" height="4" rx="2" fill="#cfd8f0"/>
+            <rect x="27" y="51" width="38" height="4" rx="2" fill="#e3e9f8"/>
+            <path d="M70 60c3-4.5 5.5 2.5 8.5-.8s4.5-3.6 7 0 4 1.6 6.5-1" fill="none" stroke="#7f98d6" stroke-width="1.6" stroke-linecap="round"/>`)
+    };
+    const tips = list => `<div class="tips">${list.map(([ic, t]) =>
+        `<div class="tip"><span class="t-ic">${icon(ic)}</span>${t}</div>`).join('')}</div>`;
+
+    VIEWS['open-terms'] = () => ({
+        title: OPEN_TITLE, back: true, backAct: 'open-cancel', progress: 1,
+        body: `<div class="stack">
+            <div class="step-head"><span class="brand-line">${logo}Easy Wallet</span>
+                <h2>Terms &amp; Conditions</h2>
+                <p>Please read before you continue. This is what you agree to when you open the wallet.</p></div>
+            <div class="card terms"><small>Last updated: 1 December 2026</small>
+                ${TERMS.map(([h, p]) => `<h3>${h}</h3><p>${esc(p)}</p>`).join('')}</div>
+        </div>`,
+        foot: `<label class="check"><input type="checkbox" id="openAgree"${S.open.terms ? ' checked' : ''}>
+                <span class="box">${icon('check')}</span>
+                <span>I have read and agree to the <a href="#">Terms &amp; Conditions</a> and <a href="#">Privacy Policy</a>.</span></label>
+            <button type="button" class="btn btn-primary block" id="openAgreeBtn" data-act="open-agree">Agree &amp; continue</button>`
+    });
+
+    VIEWS['open-number'] = () => {
+        const o = S.open;
+        let body, foot;
+        if (!o.editing) {
+            const source = o.changed || o.numberNote === 'verified_now' ? 'Verified just now' : 'Your ZCOMMERZ number · verified';
+            body = `<div class="card num-card">
+                    <span class="ic-badge sm">${IC.phone}</span>
+                    <div class="num-text"><b>+88 ${esc(o.number)}</b><span class="num-ok">${icon('badge-check')}${source}</span></div>
+                    <button type="button" class="btn-text btn-sm" data-act="open-change">Change</button>
+                </div>
+                <div class="note-box">${icon('info')}<div>Payments from your store go to the wallet on this number, and its code confirms wallet changes.</div></div>`;
+            foot = `<button type="button" class="btn btn-primary block" data-act="open-use-number">Use this number</button>`;
+        } else if (!o.otpSent) {
+            body = `<div class="card"><div class="field"><label for="openMobile">New wallet number</label>
+                    <div class="phone"><span>+88</span><input id="openMobile" class="input" type="tel" inputmode="numeric"
+                        maxlength="11" placeholder="01XXXXXXXXX" autocomplete="tel-national" value="${esc(o.pending)}"></div>
+                    ${errorLine('openMobileMsg')}
+                    <p class="field-hint">We'll send a 4-digit code to confirm it's yours.</p></div></div>`;
+            foot = `<button type="button" class="btn btn-primary block" data-act="open-send">Send code</button>
+                <button type="button" class="btn-text muted" data-act="open-keep">Keep my ZCOMMERZ number</button>`;
+        } else {
+            body = `<div class="card">
+                    <p class="otp-to" id="otpLabel">Enter the 4-digit code sent to <b>+88 ${esc(o.pending)}</b>
+                        <button type="button" class="link" data-act="open-edit-number">Edit</button></p>
+                    <div class="pin otp" id="otp" role="group" aria-labelledby="otpLabel">
+                        ${[1, 2, 3, 4].map(i => `<input type="text" inputmode="numeric" maxlength="1"
+                            ${i === 1 ? 'autocomplete="one-time-code"' : 'autocomplete="off"'} aria-label="Code digit ${i}">`).join('')}</div>
+                    ${errorLine('otpMsg')}
+                    <div class="resend"><button type="button" id="resendBtn" data-act="open-resend" disabled>${icon('rotate-ccw')}Resend code</button>
+                        <span id="resendT"></span></div>
+                </div>`;
+            foot = `<button type="button" class="btn btn-primary block" id="verifyBtn" data-act="open-verify">Verify</button>
+                <button type="button" class="btn-text muted" data-act="open-keep">Keep my ZCOMMERZ number</button>`;
+        }
+        return {
+            title: OPEN_TITLE, back: true, progress: 2,
+            body: `<div class="stack"><div class="step-head"><h2>Your wallet number</h2>
+                <p>Your Easy Wallet will use your ZCOMMERZ number. You can choose another one.</p></div>${body}</div>`,
+            foot
+        };
+    };
+
+    // Front and back on one screen, side by side
+    function nidTile(side) {
+        const f = S.open[side];
+        const name = side === 'front' ? 'Front side' : 'Back side';
+        return `<label class="nid-tile${f ? ' has' : ''}">
+            <input type="file" accept="image/*" capture="environment" data-nid="${side}"
+                aria-label="${f ? 'Retake' : 'Upload'} the ${side} of your NID">
+            ${f ? `<img class="nid-photo" src="${esc(f.url)}" alt="">
+                <span class="nid-ok">${icon('check')}</span>
+                <span class="nid-bar"><b>${name}</b><span class="nid-btn light">${icon('rotate-ccw')}Retake</span></span>`
+                : `${NID_ART[side]}<b class="nid-name">${name}</b><span class="nid-btn">${icon('camera')}Upload</span>`}
+        </label>`;
+    }
+
+    VIEWS['open-nid'] = () => ({
+        title: OPEN_TITLE, back: true, progress: 3,
+        body: `<div class="stack">
+            <div class="step-head"><h2>Upload your NID</h2><p>Clear photos of both sides of your National ID card.</p></div>
+            <div class="nid-grid">${nidTile('front')}${nidTile('back')}</div>
+            <p class="secure">${icon('lock')}Your NID goes only to Easy Wallet for verification.</p>
+        </div>`,
+        foot: `<button type="button" class="btn btn-primary block" data-act="open-nid-next">Continue</button>`
+    });
+
+    VIEWS['open-nid-review'] = () => {
+        const o = S.open;
+        const done = o.ocr === 'done';
+        // Prototype: placeholders stand in for what Easy Wallet reads from the NID
+        const rows = [['Full name', S.merchant.owner || '[FULL_NAME]'], ['NID number', '[NID_NUMBER]'],
+            ['Date of birth', '[DATE_OF_BIRTH]'], ['Gender', '[GENDER]'], ["Father's name", "[FATHER'S_NAME]"],
+            ["Mother's name", "[MOTHER'S_NAME]"], ['Permanent address', '[PERMANENT_ADDRESS]']];
+        return {
+            title: OPEN_TITLE, back: true, progress: 3,
+            body: `<div class="stack">
+                <div class="step-head"><h2>Check your NID details</h2><p>We read these from your NID. If anything is wrong, retake the photos.</p></div>
+                <div class="card">
+                    <div class="nid-thumbs">
+                        ${o.front ? `<img src="${esc(o.front.url)}" alt="NID front">` : ''}${o.back ? `<img src="${esc(o.back.url)}" alt="NID back">` : ''}
+                        ${done ? '<span class="pill success"><span class="dot"></span>Read from NID</span>'
+                            : '<span class="pill muted"><span class="dot"></span>Reading NID…</span>'}</div>
+                    <div class="rows" aria-busy="${!done}">${rows.map(([k, v]) => `<div class="row"><span class="k">${k}</span>
+                        <span class="v">${done ? esc(v) : '<span class="sk"></span>'}</span></div>`).join('')}</div>
+                </div>
+            </div>`,
+            foot: `<button type="button" class="btn btn-primary block" data-act="open-details-ok">Details are correct</button>
+                <button type="button" class="btn-text muted" data-act="back">Retake photos</button>`
+        };
+    };
+
+    VIEWS['open-face'] = () => {
+        const st = S.open.face;
+        const [tone, msg] = { idle: ['info', 'Keep your face inside the circle'], checking: ['info', 'Matching with your NID photo…'],
+            done: ['ok', 'Face matched with your NID'] }[st];
+        const foot = st === 'done'
+            ? `<button type="button" class="btn btn-primary block" data-act="open-to-pin">Continue</button>
+               <button type="button" class="btn-text muted" data-act="open-face-retake">Retake selfie</button>`
+            : `<button type="button" class="btn btn-primary block" data-act="open-face-start"${st === 'checking' ? ' disabled' : ''}>
+                ${icon(st === 'checking' ? 'loader-circle' : 'camera')}${st === 'checking' ? 'Verifying…' : 'Start face verification'}</button>`;
+        return {
+            title: OPEN_TITLE, back: true, progress: 4,
+            body: `<div class="stack">
+                <div class="step-head center"><h2>Verify it's you</h2><p>Take a quick selfie so we can match your face with your NID photo.</p></div>
+                <div class="face"><div class="face-ring" data-state="${st}">${icon(st === 'done' ? 'check' : 'scan-face')}</div></div>
+                <span class="face-msg ${tone}" role="status"><span class="dot"></span>${msg}</span>
+                ${tips([['sun', 'Good lighting'], ['glasses', 'No glasses, mask or cap'], ['smartphone', 'Phone at eye level']])}
+            </div>`,
+            foot: foot + `<p class="secure">${icon('lock')}Your selfie is encrypted and used only to verify your identity.</p>`
+        };
+    };
+
+    // Last step: the wallet PIN, set here so the wallet is ready the moment sign-up ends
+    VIEWS['open-pin'] = () => ({
+        title: OPEN_TITLE, back: true, progress: 5,
+        body: `<div class="stack">
+            <div class="step-head"><span class="brand-line">${logo}Easy Wallet</span>
+                <h2>Set your wallet PIN</h2>
+                <p>You'll use this 5-digit PIN to approve every payment. Never share it with anyone.</p></div>
+            ${newPinFields()}
+            <div class="note-box">${icon('shield-check')}
+                <div><b>Avoid easy PINs</b><ul><li>Digits in order, like 12345 or 54321</li>
+                    <li>The same digit, like 11111</li><li>Part of your birth date or mobile number</li></ul></div></div>
+        </div>`,
+        foot: `<button type="button" class="btn btn-primary block" id="setPinBtn" data-act="open-pin-submit">Open my wallet</button>`
+    });
+
+    // Sign-up done: the wallet is live straight away (like the IDCOL journey), with a ৳0 balance.
+    // "You're all set!" opens over the PIN screen, as in the Figma; the wallet shows only after Done.
+    function finishOpen() {
+        ['front', 'back'].forEach(k => { if (S.open[k]) URL.revokeObjectURL(S.open[k].url); S.open[k] = null; });   // photos are handed over, not kept
+        S.wallet = 'active';
+        S.balance = 0;
+        S.txns = [];
+        S.hideBalance = true;
+        S.pinTries = 0;
+        S.merchant.mobile = S.open.number;
+        openSheet(`
+            <div class="status" style="padding:14px 0 4px">
+                <div class="status-ic">${icon('check')}</div>
+                <h2>You're all set!</h2>
+                <p>Your Easy Wallet is live. Add money and pay your ZCOMMERZ bills in just a few taps.</p>
+            </div>
+            <button type="button" class="btn btn-primary block" style="margin-top:20px" data-act="all-set-done">Done</button>`,
+            { dismissible: false });
+    }
+
+    // Prototype NID reading: a short wait, then the details show
+    function readNid() {
+        S.open.ocr = 'reading';
+        setTimeout(() => {
+            if (S.open.ocr !== 'reading') return;
+            S.open.ocr = 'done';
+            if (view() === 'open-nid-review') render();
+        }, 1200);
+    }
+
+    // Resend countdown for the number code
+    function tickResend() {
+        clearInterval(S._resendIv);
+        const upd = () => {
+            const btn = $('resendBtn'), label = $('resendT');
+            if (!btn) { clearInterval(S._resendIv); return; }
+            const left = Math.ceil((S.open.resendAt - Date.now()) / 1000);
+            btn.disabled = left > 0;
+            label.textContent = left > 0 ? 'in 00:' + String(left).padStart(2, '0') : '';
+            if (left <= 0) clearInterval(S._resendIv);
+        };
+        upd();
+        S._resendIv = setInterval(upd, 1000);
+    }
 
     // --- Add money ---
     VIEWS.add = () => ({
@@ -350,32 +617,164 @@
         foot: `<button type="button" class="btn btn-primary block" data-act="add-continue">Continue</button>`
     });
 
-    // --- Bank transfer: wallet balance → the merchant's bank account ---
-    VIEWS.transfer = () => ({
-        title: 'Bank transfer', back: true,
-        // In the header, where "Secured" usually is
-        headRight: `<button type="button" class="hd-action" data-act="add-beneficiary">${icon('user-plus')}Add beneficiary</button>`,
+    // --- NPSB Transfer: wallet → any bank account over NPSB (CASHBABA "Bank Transfer-NPSB" flow) ---
+    // Account number → bank → amount (save as beneficiary) → confirm with note and PIN → done.
+    const NPSB_CHARGE = 10;               // assumption until Easy Wallet confirms the NPSB charge
+    const npsbFresh = () => ({ acct: '', bank: '', name: '', amount: '', save: false, note: '', fromBen: false });
+    const last4 = a => String(a).replace(/\D/g, '').slice(-4);
+
+    function receiverCard() {
+        const n = S.npsb;
+        return `<div class="card receiver"><span class="c-ic">${IC.bank}</span>
+            <div class="receiver-text"><small>Receiver</small><b>${esc(n.name || n.bank)}</b>
+                <span>${n.name ? esc(n.bank) + ' · ' : ''}A/C ${n.fromBen ? '••••' + esc(last4(n.acct)) : esc(n.acct)}</span></div></div>`;
+    }
+
+    VIEWS.npsb = () => ({
+        title: 'NPSB Transfer', back: true,
         body: `<div class="stack">
-            <div class="card amount-box">
-                <label for="amount">How much do you want to send?</label>
-                <div><span class="amount-field"><span>৳</span>
-                    <input id="amount" inputmode="numeric" autocomplete="off" placeholder="0" value="${esc(S.transfer.amount)}"></span></div>
-                <div class="chips">${[1000, 5000, 10000].map(v =>
-                    `<button type="button" class="chip${String(v) === S.transfer.amount ? ' on' : ''}" data-act="chip" data-v="${v}">${tk0(v)}</button>`).join('')}
-                    <button type="button" class="chip${String(S.balance) === S.transfer.amount ? ' on' : ''}" data-act="chip" data-v="${S.balance}">All</button></div>
-                ${errorLine('amountMsg', true)}
-                <div class="limit-note">Balance <b>${tk(S.balance)}</b> · Free · arrives within 1 working day</div>
+            <div class="card">
+                <div class="field"><label for="npsbAcct">Bank account number</label>
+                    <div class="acct-row"><input id="npsbAcct" class="input" inputmode="numeric" autocomplete="off"
+                        placeholder="Enter account number" value="${esc(S.npsb.acct)}">
+                        <button type="button" class="acct-go" data-act="npsb-account" aria-label="Choose the bank">${icon('arrow-right')}</button></div>
+                    <p class="field-hint">8 to 18 digits</p></div>
             </div>
             <div>
-                <h2 class="section-title" id="acctLabel">Send to</h2>
+                <h2 class="section-title">Beneficiaries</h2>
                 ${S.benNote ? `<div class="toast" style="margin-bottom:8px">${icon('circle-check')}<span>${esc(S.benNote)}</span></div>` : ''}
-                <div class="choices" role="radiogroup" aria-labelledby="acctLabel">
-                    ${Object.entries(BANKS).map(([k, b]) => choice('acct', k, b.name, b.sub, IC.bank, S.transfer.account === k)).join('')}
-                </div>
-                ${errorLine('acctMsg')}
+                <div class="ben-list">${Object.entries(BANKS).map(([k, b]) => `
+                    <button type="button" class="ben-row" data-act="npsb-ben" data-k="${k}">
+                        <span class="c-ic">${IC.bank}</span><span class="c-text"><b>${esc(b.name)}</b><span>${esc(b.sub)}</span></span>
+                        ${icon('chevron-right')}</button>`).join('')}</div>
+                <button type="button" class="btn btn-soft block" data-act="add-beneficiary">${icon('user-plus')}Add beneficiary</button>
             </div>
+        </div>`
+    });
+
+    function bankSheet() {
+        openSheet(`${sheetHead('<h3>Select bank</h3>')}
+            <div class="search-box">${icon('search')}<input id="bankSearch" class="input" placeholder="Search bank" autocomplete="off"></div>
+            <div class="bank-list" id="bankList">${BANK_LIST.map(b => `
+                <button type="button" class="bank-row" data-act="npsb-bank" data-bank="${esc(b)}">
+                    <span class="c-ic">${IC.bank}</span><b>${esc(b)}</b>${icon('chevron-right')}</button>`).join('')}</div>`, {
+            onMount: d => {
+                const box = d.querySelector('#bankSearch');
+                box.addEventListener('input', () => {
+                    const q = box.value.trim().toLowerCase();
+                    d.querySelectorAll('.bank-row').forEach(r => { r.hidden = q && !r.dataset.bank.toLowerCase().includes(q); });
+                });
+            }
+        });
+    }
+
+    VIEWS['npsb-amount'] = () => {
+        const n = S.npsb;
+        return {
+            title: 'NPSB Transfer', back: true,
+            body: `<div class="stack">
+                ${receiverCard()}
+                <div class="card amount-box">
+                    <label for="amount">How much do you want to send?</label>
+                    <div><span class="amount-field"><span>৳</span>
+                        <input id="amount" inputmode="numeric" autocomplete="off" placeholder="0" value="${esc(n.amount)}"></span></div>
+                    <div class="chips">${[1000, 2000, 5000, 10000].map(v =>
+                        `<button type="button" class="chip${String(v) === n.amount ? ' on' : ''}" data-act="chip" data-v="${v}">${tk0(v)}</button>`).join('')}</div>
+                    <div class="limit-note">Available balance <b>${tk(S.balance)}</b></div>
+                </div>
+                ${n.fromBen ? '' : `<div class="card">
+                    <label class="check"><input type="checkbox" id="npsbSave"${n.save ? ' checked' : ''}><span class="box">${icon('check')}</span>
+                        <span>Save as beneficiary</span></label>
+                    ${n.save ? `<div class="field" style="margin-top:12px"><label for="npsbName">Beneficiary name</label>
+                        <input id="npsbName" class="input" autocomplete="off" placeholder="Name on the account" value="${esc(n.name)}"></div>` : ''}
+                </div>`}
+            </div>`,
+            foot: `<button type="button" class="btn btn-primary block" data-act="npsb-proceed">Proceed</button>`
+        };
+    };
+
+    VIEWS['npsb-confirm'] = () => {
+        const n = S.npsb, amt = Number(n.amount) || 0;
+        return {
+            title: 'NPSB Transfer', back: true,
+            body: `<div class="stack">
+                ${receiverCard()}
+                <div class="rows">
+                    <div class="row"><span class="k">Amount</span><span class="v">${tk(amt)}</span></div>
+                    <div class="row"><span class="k">NPSB charge</span><span class="v">${tk(NPSB_CHARGE)}</span></div>
+                    <div class="row total"><span class="k">Total</span><span class="v">${tk(amt + NPSB_CHARGE)}</span></div>
+                </div>
+                <div class="field"><label for="npsbNote">Note <span class="opt">(optional)</span></label>
+                    <input id="npsbNote" class="input" autocomplete="off" placeholder="What's it for?" value="${esc(n.note)}"></div>
+                <div class="card pin-card"><div class="pin-field">
+                    <div class="pin-label-row"><span class="pin-label" id="npsbPinLabel">Wallet PIN</span><span class="pin-hint">5 digits</span></div>
+                    ${pinBoxes('npsbPin', 'npsbPinLabel')}</div></div>
+            </div>`,
+            foot: `<button type="button" class="btn btn-primary block" data-act="npsb-submit">Submit</button>
+                <div class="secure">${icon('lock')}ZCOMMERZ never sees your PIN</div>`
+        };
+    };
+
+    // --- Profile (tap the avatar): who the wallet belongs to, and resetting the PIN ---
+    VIEWS.profile = () => ({
+        title: 'Profile', back: true,
+        body: `<div class="stack">
+            <div class="card profile-card">
+                <span class="profile-avatar">${esc(initials(S.merchant.store))}</span>
+                <b>${esc(S.merchant.store)}</b>
+                <span>${esc(S.merchant.owner)}</span>
+            </div>
+            <div class="rows">
+                <div class="row"><span class="k">Wallet number</span><span class="v">+88 ${esc(S.merchant.mobile)}</span></div>
+                <div class="row"><span class="k">Status</span><span class="v"><span class="pill success"><span class="dot"></span>Active</span></span></div>
+            </div>
+            <div>
+                <h2 class="section-title">Security</h2>
+                <div class="ben-list">
+                <button type="button" class="ben-row" data-act="change-pin">
+                    <span class="c-ic">${icon('lock-keyhole')}</span>
+                    <span class="c-text"><b>Change PIN</b><span>Know your PIN? Choose a new one</span></span>
+                    ${icon('chevron-right')}</button>
+                <button type="button" class="ben-row" data-act="reset-pin">
+                    <span class="c-ic">${icon('key-round')}</span>
+                    <span class="c-text"><b>Reset PIN</b><span>Forgot your PIN? Confirm it's you and set a new one</span></span>
+                    ${icon('chevron-right')}</button>
+                </div>
+            </div>
+        </div>`
+    });
+
+    // --- Log in with the wallet PIN (a wallet that already has one) ---
+    VIEWS.login = () => ({
+        title: 'Easy Wallet',
+        body: `<div class="stack">
+            <div class="step-head center"><span class="login-logo">${logo}</span><h2>Welcome back</h2>
+                <p>Log in to your Easy Wallet with your PIN.</p></div>
+            <div class="card pin-card">
+                <div class="field"><label>Wallet number</label><div class="input ro">+88 ${esc(S.merchant.mobile)}</div></div>
+                <div class="pin-field">
+                    <div class="pin-label-row"><span class="pin-label" id="loginPinLabel">Wallet PIN</span><span class="pin-hint">5 digits</span></div>
+                    ${pinBoxes('loginPin', 'loginPinLabel')}</div>
+            </div>
+            <div class="center-link"><button type="button" class="btn-text" data-act="reset-pin">Forgot PIN?</button></div>
         </div>`,
-        foot: `<button type="button" class="btn btn-primary block" data-act="transfer-continue">Continue</button>`
+        foot: `<button type="button" class="btn btn-primary block" data-act="login">Log in</button>`
+    });
+
+    // --- Change PIN: current PIN, then the new one twice ---
+    VIEWS['change-pin'] = () => ({
+        title: 'Change PIN', back: true,
+        body: `<div class="stack">
+            <div class="step-head"><h2>Change your PIN</h2><p>Enter your current PIN, then choose a new 5-digit PIN.</p></div>
+            <div class="card pin-card"><div class="pin-field">
+                <div class="pin-label-row"><span class="pin-label" id="curPinLabel">Current PIN</span><span class="pin-hint">5 digits</span></div>
+                ${pinBoxes('curPin', 'curPinLabel')}</div></div>
+            ${newPinFields(true)}
+            <div class="note-box">${icon('shield-check')}
+                <div><b>Avoid easy PINs</b><ul><li>Digits in order, like 12345 or 54321</li>
+                    <li>The same digit, like 11111</li><li>Part of your birth date or mobile number</li></ul></div></div>
+        </div>`,
+        foot: `<button type="button" class="btn btn-primary block" data-act="change-pin-submit">Change PIN</button>`
     });
 
     VIEWS.beneficiary = () => {
@@ -404,18 +803,19 @@
     VIEWS['transfer-success'] = () => {
         const t = S.lastTransfer;
         return {
-            title: 'Bank transfer',
+            title: 'NPSB Transfer',
             body: `<div class="stack">
                 <div class="status" style="padding-top:12px">
                     <div class="status-ic">${icon('check')}</div>
-                    <h2>Money is on its way</h2>
+                    <h2>Transfer successful</h2>
                     <div class="big">${tk(t.amount)}</div>
-                    <p>To ${esc(t.bank)} · usually within 1 working day</p>
+                    <p>To ${esc(t.to || t.bank)} · ${esc(t.bank)}</p>
                 </div>
                 <div class="rows">
                     ${copyRow('Transaction ID', t.id)}
-                    <div class="row"><span class="k">To</span><span class="v">${esc(t.bank)} · ${esc(t.acct)}</span></div>
-                    <div class="row"><span class="k">Fee</span><span class="v">${tk(0)}</span></div>
+                    <div class="row"><span class="k">Account</span><span class="v">A/C ${esc(t.acct)}</span></div>
+                    <div class="row"><span class="k">NPSB charge</span><span class="v">${tk(t.charge)}</span></div>
+                    ${t.note ? `<div class="row"><span class="k">Note</span><span class="v">${esc(t.note)}</span></div>` : ''}
                     <div class="row"><span class="k">Time</span><span class="v">${esc(t.when)}</span></div>
                     <div class="row"><span class="k">Balance left</span><span class="v">${tk(S.balance)}</span></div>
                 </div>
@@ -586,7 +986,7 @@
                 if (e.key === 'ArrowRight' && idx < inputs.length - 1) inputs[idx + 1].focus();
             });
             inp.addEventListener('paste', e => {
-                const digits = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 5).split('');
+                const digits = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, inputs.length).split('');
                 if (!digits.length) return;
                 e.preventDefault();
                 inputs.forEach((i, n) => { i.value = digits[n] || ''; });
@@ -607,11 +1007,6 @@
         el.hidden = !text;
         el.innerHTML = text ? icon('circle-alert') + '<span>' + esc(text) + '</span>' : '';
         icons();
-    }
-
-    function weakPin(p) {
-        if (/^(\d)\1{4}$/.test(p)) return true;
-        return '0123456789012345'.includes(p) || '9876543210987654'.includes(p);
     }
 
     // ---------- bottom sheets (inside the frame) ----------
@@ -672,13 +1067,12 @@
                 <div class="step-head center"><h2 id="payPinLabel">Enter your wallet PIN</h2>
                     <p>${ctx.kind === 'beneficiary' ? esc(ctx.text) : `Approve ${tk(ctx.amount)} to ${esc(ctx.to)}`}</p></div>
                 <div>${pinBoxes('payPin', 'payPinLabel', true)}${errorLine('payPinMsg', true)}</div>
-                <button type="button" class="btn btn-primary block" id="payPinBtn" data-act="pin-approve" disabled>${{ transfer: 'Approve transfer', beneficiary: 'Save beneficiary' }[ctx.kind] || 'Approve payment'}</button>
+                <button type="button" class="btn btn-primary block" id="payPinBtn" data-act="pin-approve">${{ transfer: 'Approve transfer', beneficiary: 'Save beneficiary' }[ctx.kind] || 'Approve payment'}</button>
                 <div style="text-align:center;margin-top:-8px"><button type="button" class="btn-text" data-act="reset-pin">Forgot PIN?</button></div>
                 <div class="secure">${icon('lock')}ZCOMMERZ never sees your PIN</div>
             </div>`, {
             onMount: d => {
                 const pin = wirePin(d.querySelector('#payPin'), v => {
-                    d.querySelector('#payPinBtn').disabled = v.length < 5;
                     d.querySelector('#payPin').classList.remove('error');
                     if (v.length === 5) checkPayPin(pin);   // submits on the 5th digit
                 });
@@ -689,9 +1083,8 @@
     }
 
     function checkPayPin(pin) {
-        if (pin.value().length < 5) return;
         // Prototype rule: a PIN ending in 0 is wrong. The real check happens on Easy Wallet's side.
-        if (pin.value().endsWith('0')) {
+        if (EDGE && pin.value().endsWith('0')) {
             S.pinTries += 1;
             const left = MAX_PIN_TRIES - S.pinTries;
             if (left <= 0) return lockedSheet();
@@ -753,30 +1146,20 @@
         S.due.paid = true;
     }
 
-    function transferConfirmSheet() {
-        const amt = Number(S.transfer.amount), bank = BANKS[S.transfer.account];
-        openSheet(`${sheetHead('<h3>Confirm transfer</h3>')}
-            <div class="stack">
-                <div class="rows">
-                    <div class="row"><span class="k">Amount</span><span class="v">${tk(amt)}</span></div>
-                    <div class="row"><span class="k">To</span><span class="v">${esc(bank.name)} · ${esc(bank.sub.split('· ').pop())}</span></div>
-                    <div class="row"><span class="k">Fee</span><span class="v">${tk(0)}</span></div>
-                    <div class="row"><span class="k">Arrives</span><span class="v">Within 1 working day</span></div>
-                    <div class="row"><span class="k">Balance after</span><span class="v">${tk(S.balance - amt)}</span></div>
-                </div>
-                <button type="button" class="btn btn-primary block" data-act="transfer-pin">${icon('lock')}Confirm with PIN</button>
-            </div>`);
-    }
-
-    function startTransfer() {
-        const amt = Number(S.transfer.amount), bank = BANKS[S.transfer.account];
-        S.proc = { bar: 'Bank transfer', title: 'Sending money', amount: amt, sub: 'To ' + bank.name };
+    function startNpsb() {
+        const n = S.npsb, amt = Number(n.amount) || 0, total = amt + NPSB_CHARGE;
+        S.proc = { bar: 'NPSB Transfer', title: 'Sending money', amount: amt, sub: 'To ' + (n.name || n.bank) };
         go('processing', { replace: true });
         after(1800, () => {
             if (view() !== 'processing') return;
-            S.balance -= amt;
-            S.lastTransfer = { id: txnId(), amount: amt, bank: bank.name, acct: bank.sub.split('· ').pop(), when: dateStr(0, true) };
-            S.txns.unshift({ dir: 'out', kind: 'transfer', title: 'Bank transfer', meta: bank.name + ' · ' + dateStr(), amount: amt });
+            S.balance = Math.max(0, S.balance - total);
+            if (n.save && !n.fromBen) {
+                BANKS['b' + Date.now()] = { name: n.bank, sub: `${(n.name || '').trim() || 'Beneficiary'} · A/C ••••${last4(n.acct)}` };
+            }
+            S.lastTransfer = { id: txnId(), amount: amt, charge: NPSB_CHARGE, bank: n.bank, to: n.name, note: n.note.trim(),
+                acct: '••••' + last4(n.acct), when: dateStr(0, true) };
+            S.txns.unshift({ dir: 'out', kind: 'transfer', title: 'NPSB transfer', meta: n.bank + ' · ' + dateStr(), amount: total });
+            S.npsb = npsbFresh();             // the full account number isn't kept
             emit('transfer_sent');
             go('transfer-success', { replace: true });
         });
@@ -788,6 +1171,60 @@
         home: () => home(),
         noop: () => {},
         'close-sheet': closeSheet,
+        // The host's dialog close, shown in this header when the host asks for it
+        'host-close': () => post('request', { name: 'dismiss' }),
+        // ---- Home ----
+        soon: el => soonSheet(el.dataset.name),
+        'setup-first': () => openSheet(`${sheetHead('<h3>Set up your wallet first</h3>')}
+            <p class="sheet-text">Open or link your Easy Wallet to use this.</p>
+            <button type="button" class="btn btn-primary block" data-act="setup">${icon('arrow-up-right')}Set up in Payments</button>`),
+        qr: () => soonSheet('QR Payment'),
+        'tab-home': () => home(),
+        'tab-history': () => { closeSheet(); S.stack = ['history']; render(); },
+        // Back on the wallet home leaves the wallet: the host decides where to (standalone: browser back)
+        exit: () => { if (embedded) post('request', { name: 'close' }); else history.back(); },
+        // ---- Open a new wallet ----
+        'open-cancel': () => { if (embedded) post('request', { name: 'cancel_open' }); else home(); },
+        'open-agree': () => go('open-number'),
+        'open-change': () => { Object.assign(S.open, { editing: true, otpSent: false, pending: '' }); render(); $('openMobile').focus(); },
+        'open-keep': () => { clearInterval(S._resendIv); Object.assign(S.open, { editing: false, otpSent: false, pending: '' }); render(); },
+        'open-send': () => {
+            const v = ($('openMobile').value || '').trim() || '01800000000';   // demo: any number, sample if empty
+            Object.assign(S.open, { pending: v, otpSent: true, resendAt: Date.now() + 30000 });
+            render();
+            S._otp.focus();
+        },
+        'open-edit-number': () => { clearInterval(S._resendIv); S.open.otpSent = false; render(); $('openMobile').focus(); },
+        'open-resend': () => { S.open.resendAt = Date.now() + 30000; S._otp.clear(); tickResend(); },
+        'open-verify': () => {
+            clearInterval(S._resendIv);
+            Object.assign(S.open, { number: maskNum(S.open.pending), changed: true, editing: false, otpSent: false, pending: '' });
+            S._otp = null;
+            render();
+        },
+        'open-use-number': () => { if (!S.open.editing) go('open-nid'); },
+        'open-nid-next': () => go('open-nid-review'),
+        'open-details-ok': () => go('open-face'),
+        'open-face-start': () => {
+            S.open.face = 'checking';
+            render();
+            clearTimeout(S._faceT);
+            S._faceT = setTimeout(() => { if (S.open.face !== 'checking') return; S.open.face = 'done'; if (view() === 'open-face') render(); }, 1800);
+        },
+        'open-face-retake': () => { S.open.face = 'idle'; render(); },
+        'open-to-pin': () => go('open-pin'),
+        'open-pin-submit': () => {
+            S._pin1 = S._pin2 = null;            // drop the PIN; nothing keeps it
+            finishOpen();
+        },
+        // Embedded, the host closes the sign-up (Dashboard: back to the balance card). Standalone: the wallet.
+        'all-set-done': () => {
+            post('event', { name: 'wallet_opened', mobile: S.open.number });
+            if (embedded) return;
+            closeSheet();
+            S.stack = ['home'];
+            render();
+        },
         'toggle-balance': () => { S.hideBalance = !S.hideBalance; render(); },
         // Linking or opening a wallet lives on the host's Payments page; ask the host to go there
         setup: () => {
@@ -809,20 +1246,6 @@
             after(2200, () => { if (view() === 'ekyc') go('pin-setup', { replace: true }); });
         },
         'set-pin-submit': () => {
-            const p1 = S._pin1.value(), p2 = S._pin2.value();
-            ['pin1', 'pin2'].forEach(id => { $(id).classList.remove('error'); setMsg(id + 'Msg', ''); });
-            if (weakPin(p1)) {
-                $('pin1').classList.add('error');
-                setMsg('pin1Msg', 'This PIN is too easy to guess. Try another one.');
-                S._pin2.clear(); S._pin1.clear();
-                return;
-            }
-            if (p1 !== p2) {
-                $('pin2').classList.add('error');
-                setMsg('pin2Msg', "The PINs don't match. Enter it again.");
-                S._pin2.clear();
-                return;
-            }
             S._pin1 = S._pin2 = null;            // drop the PIN; nothing keeps it
             S.wallet = 'active';
             S.pinTries = 0;
@@ -834,12 +1257,10 @@
         add: () => { closeSheet(); S.add = { amount: '', source: '' }; go('add'); },
         chip: el => { amtModel().amount = el.dataset.v; $('amount').value = el.dataset.v; syncChips(); setMsg('amountMsg', ''); },
         'add-continue': () => {
-            const amt = Number(S.add.amount);
-            let ok = true;
-            if (!amt) { setMsg('amountMsg', 'Enter an amount.'); ok = false; }
-            else if (amt < ADD_MIN || amt > ADD_MAX) { setMsg('amountMsg', `Enter ${tk0(ADD_MIN)} to ${tk0(ADD_MAX)}.`); ok = false; }
-            if (!S.add.source) { setMsg('srcMsg', 'Choose where the money comes from.'); ok = false; }
-            if (ok) addConfirmSheet();
+            // Demo: no checks. Empty amount → ৳25,000 (enough to pay the bill); no source picked → mobile banking
+            if (!Number(S.add.amount)) S.add.amount = '25000';
+            if (!S.add.source) S.add.source = 'mfs';
+            addConfirmSheet();
         },
         'add-confirm': () => {
             closeSheet();
@@ -862,8 +1283,8 @@
             go('pay');
         },
         'pay-submit': () => {
-            if (!S.payMethod) { setMsg('pmMsg', 'Choose how you want to pay.'); return; }
-            if (S.payMethod === 'wallet') {
+            const method = S.payMethod || (canPayWithWallet() ? 'wallet' : 'gateway');   // demo: nothing picked still pays
+            if (method === 'wallet') {
                 pinSheet({ amount: S.due.amount, to: 'ZCOMMERZ', kind: 'pay', onApproved: () => startPayment('wallet') });
             } else startPayment('gateway');
         },
@@ -873,43 +1294,39 @@
         retry: () => { S.payMethod = ''; go('pay', { replace: true }); },
         'home-paid': () => home(S.lastPay.method === 'wallet'
             ? `${tk(S.lastPay.amount)} paid · balance left ${tk(S.balance)}` : `${tk(S.lastPay.amount)} paid via SSLCOMMERZ`),
-        transfer: () => { closeSheet(); S.transfer = { amount: '', account: '' }; S.benNote = ''; go('transfer'); },
-        'transfer-continue': () => {
-            const amt = Number(S.transfer.amount);
-            let ok = true;
-            if (!amt) { setMsg('amountMsg', 'Enter an amount.'); ok = false; }
-            else if (amt < TRANSFER_MIN) { setMsg('amountMsg', `The smallest transfer is ${tk0(TRANSFER_MIN)}.`); ok = false; }
-            else if (amt > S.balance) { setMsg('amountMsg', `You have ${tk(S.balance)} in your wallet.`); ok = false; }
-            if (!S.transfer.account) { setMsg('acctMsg', 'Choose the bank account to send to.'); ok = false; }
-            if (ok) transferConfirmSheet();
+        npsb: () => { closeSheet(); S.npsb = npsbFresh(); S.benNote = ''; go('npsb'); },
+        // Demo: no checks; an empty account number uses a sample one
+        'npsb-account': () => { S.npsb.acct = ($('npsbAcct').value || '').trim() || '0123456789012'; S.npsb.fromBen = false; bankSheet(); },
+        'npsb-bank': el => { S.npsb.bank = el.dataset.bank; closeSheet(); go('npsb-amount'); },
+        'npsb-ben': el => {
+            const b = BANKS[el.dataset.k];
+            S.npsb = { ...npsbFresh(), bank: b.name, name: b.sub.split(' · ')[0], acct: b.sub.split('A/C ').pop(), fromBen: true };
+            go('npsb-amount');
         },
+        'npsb-proceed': () => { if (!Number(S.npsb.amount)) S.npsb.amount = '1000'; go('npsb-confirm'); },
+        'npsb-submit': () => { S.npsb.note = ($('npsbNote').value || ''); S._npsbPin = null; startNpsb(); },   // the PIN isn't kept
+        login: () => { S._login = null; home(); },
+        profile: () => go('profile'),
+        'change-pin': () => go('change-pin'),
+        'change-pin-submit': () => { S._cur = S._pin1 = S._pin2 = null; home('Your wallet PIN is changed.'); },
         'add-beneficiary': () => { S.benForm = { bank: '', name: '', acct: '' }; S.benNote = ''; go('beneficiary'); },
         'beneficiary-save': () => {
+            // Demo: no checks; empty fields fall back to sample values
             const f = S.benForm;
-            const checks = [
-                ['benBankMsg', !f.bank, 'Choose a bank.'],
-                ['benNameMsg', f.name.trim().length < 3, 'Enter the name on the account.'],
-                ['benAcctMsg', !/^\d{10,17}$/.test(f.acct), 'Enter a 10 to 17 digit account number.']
-            ];
-            checks.forEach(([id, bad, msg]) => setMsg(id, bad ? msg : ''));
-            const firstBad = checks.find(c => c[1]);
-            if (firstBad) { $(firstBad[0].replace('Msg', '')).focus(); return; }
+            f.bank = f.bank || 'City Bank';
+            f.name = f.name.trim() || S.merchant.store;
+            f.acct = f.acct || '0000000000';
             const last4 = f.acct.slice(-4);
             pinSheet({ kind: 'beneficiary', to: f.bank, text: `Save ${f.bank} · A/C ••••${last4} as a beneficiary`, onApproved: () => {
                 const key = 'b' + Date.now();
                 BANKS[key] = { name: f.bank, sub: `${f.name.trim()} · A/C ••••${last4}` };
                 S.benForm = null;                 // drop the full account number
-                S.transfer.account = key;
-                S.benNote = 'Beneficiary added. It\'s selected for this transfer.';
+                S.benNote = 'Beneficiary added. Tap it to send money.';
                 emit('beneficiary_added');
                 back();
             } });
         },
-        'transfer-pin': () => {
-            const amt = Number(S.transfer.amount), bank = BANKS[S.transfer.account];
-            pinSheet({ amount: amt, to: bank.name, kind: 'transfer', onApproved: startTransfer });
-        },
-        'home-transfer': () => home(`${tk(S.lastTransfer.amount)} sent to ${S.lastTransfer.bank} · balance left ${tk(S.balance)}`),
+        'home-transfer': () => home(`${tk(S.lastTransfer.amount)} sent to ${S.lastTransfer.to || S.lastTransfer.bank} · balance left ${tk(S.balance)}`),
         history: () => go('history'),
         receipt: el => { el.innerHTML = icon('check') + 'Saved'; icons(); },
         copy: el => {
@@ -918,7 +1335,7 @@
         }
     };
 
-    const amtModel = () => view() === 'transfer' ? S.transfer : S.add;
+    const amtModel = () => view() === 'npsb-amount' ? S.npsb : S.add;
 
     function syncChips() {
         document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.v === amtModel().amount));
@@ -937,8 +1354,19 @@
     document.addEventListener('change', e => {
         const t = e.target;
         if (t.id === 'agree') $('agreeBtn').disabled = !t.checked;
+        if (t.id === 'openAgree') S.open.terms = t.checked;
+        if (t.id === 'npsbSave') { S.npsb.save = t.checked; render(); if (t.checked) $('npsbName').focus(); }
+        if (t.dataset && t.dataset.nid) {
+            const file = t.files && t.files[0];
+            if (!file) return;
+            const side = t.dataset.nid;
+            if (S.open[side]) URL.revokeObjectURL(S.open[side].url);
+            S.open[side] = { url: URL.createObjectURL(file) };
+            S.open.ocr = 'idle';              // a new photo has to be read again
+            S._refocus = `input[data-nid="${side}"]`;
+            render();
+        }
         if (t.name === 'src') { S.add.source = t.value; markChoice(t); setMsg('srcMsg', ''); }
-        if (t.name === 'acct') { S.transfer.account = t.value; markChoice(t); setMsg('acctMsg', ''); }
         if (t.name === 'pm') { S.payMethod = t.value; markChoice(t); setMsg('pmMsg', ''); }
     });
     // Beneficiary form: keep what's typed across re-renders; numbers stay digits only
@@ -953,6 +1381,22 @@
     document.addEventListener('change', e => benField(e.target));
 
     document.addEventListener('input', e => {
+        if (e.target.id !== 'openMobile') return;
+        e.target.value = e.target.value.replace(/\D/g, '').slice(0, 11);
+        S.open.pending = e.target.value;
+        setMsg('openMobileMsg', '');
+    });
+    document.addEventListener('input', e => {
+        if (e.target.id === 'npsbAcct') { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 18); S.npsb.acct = e.target.value; }
+        if (e.target.id === 'npsbName') S.npsb.name = e.target.value;
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && e.target.id === 'npsbAcct') ACTIONS['npsb-account']();
+        if (e.key === 'Enter' && e.target.id === 'openMobile') ACTIONS['open-send']();
+        if (e.key === 'Enter' && e.target.closest && e.target.closest('#otp')) ACTIONS['open-verify']();
+    });
+
+    document.addEventListener('input', e => {
         if (e.target.id !== 'amount') return;
         e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
         amtModel().amount = e.target.value;
@@ -960,30 +1404,80 @@
         setMsg('amountMsg', '');
     });
 
+    // Home bar icon: a filled house, like the Figma
+    const HOME_IC = `<svg class="ew-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.4 12 3.6l8.5 6.8V19a2.2 2.2 0 0 1-2.2 2.2H5.7A2.2 2.2 0 0 1 3.5 19z" fill="currentColor"/>
+        <path d="M9.4 16.6h5.2" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>`;
+
+    // Promo carousel: swipe or scroll; the dots follow
+    function wirePromo() {
+        const track = $('promo');
+        if (!track) return;
+        const dots = [...document.querySelectorAll('.dots span')];
+        track.addEventListener('scroll', () => {
+            const i = Math.round(track.scrollLeft / track.clientWidth);
+            dots.forEach((d, n) => d.classList.toggle('on', n === i));
+        }, { passive: true });
+    }
+
     // ---------- render ----------
     function icons() { if (window.lucide) lucide.createIcons({ attrs: { 'stroke-width': 1.75 } }); }
 
     function render() {
         const v = (VIEWS[view()] || VIEWS.home)();
         if (view() !== 'home') S.toast = '';
+        // Re-rendering the same screen keeps its scroll position
+        const oldBd = app.querySelector('.bd');
+        const keepScroll = app.dataset.view === view() && oldBd ? oldBd.scrollTop : 0;
         const left = v.back
-            ? `<button type="button" class="hd-back" data-act="back" aria-label="Back">${icon('arrow-left')}</button>`
+            ? `<button type="button" class="hd-back" data-act="${v.backAct || 'back'}" aria-label="Back">${icon('arrow-left')}</button>`
             : `<span class="hd-logo">${logo}</span>`;
-        app.innerHTML = `<div class="frame">
-            <header class="hd"><div class="inner">${left}<h1>${esc(v.title)}</h1>
-                ${v.headRight || `<span class="hd-secure">${icon('shield-check')}Secured</span>`}</div></header>
+        const close = S.closable ? `<button type="button" class="hd-close" data-act="host-close" aria-label="Close">${icon('x')}</button>` : '';
+        const right = (v.progress ? `<span class="hd-step">Step ${v.progress} of ${OPEN_STEPS}</span>`
+            : v.headRight || `<span class="hd-secure">${icon('shield-check')}Secured</span>`) + close;
+        const steps = v.progress ? `<div class="hd-steps" role="progressbar" aria-label="Sign-up progress" aria-valuemin="1"
+            aria-valuemax="${OPEN_STEPS}" aria-valuenow="${v.progress}">${Array.from({ length: OPEN_STEPS }, (_, i) =>
+                `<span${i < v.progress ? ' class="on"' : ''}></span>`).join('')}</div>` : '';
+        const header = v.homeHead
+            ? `<header class="hd hd-home"><div class="inner">
+                <button type="button" class="home-back" data-act="exit" aria-label="Back">${icon('arrow-left')}</button>
+                <div class="powered-by"><span>Powered by</span>${cbWord}</div>
+                <button type="button" class="home-avatar" data-act="profile" aria-label="Profile, ${esc(S.merchant.store)}, 2 notifications">${esc(initials(S.merchant.store))}
+                    <span class="badge" aria-hidden="true">2</span></button></div></header>`
+            : `<header class="hd"><div class="inner">${left}<h1>${esc(v.title)}</h1>${right}</div>${steps}</header>`;
+        const tab = (name, ic, label) => `<button type="button" class="bn-item${v.nav === name ? ' on' : ''}" data-act="tab-${name}"
+            ${v.nav === name ? 'aria-current="page"' : ''}><span class="bn-ic">${ic}</span>${label}</button>`;
+        const nav = v.nav ? `<nav class="bn" aria-label="Wallet"><div class="bn-inner">
+                ${tab('home', HOME_IC, 'Home')}
+                <button type="button" class="bn-qr" data-act="qr"><span class="qr-btn">${icon('qr-code')}</span>QR Payment</button>
+                ${tab('history', icon('history'), 'History')}
+            </div></nav>` : '';
+        app.innerHTML = `<div class="frame${v.homeHead ? ' is-home' : ''}">
+            ${header}
             <div class="bd${v.center ? ' center' : ''}"><div class="inner">${v.body}</div></div>
             ${v.foot ? `<footer class="ft"><div class="inner">${v.foot}</div></footer>` : ''}
+            ${nav}
         </div>`;
         if (sheetEl) app.querySelector('.frame').appendChild(sheetEl);   // keep an open sheet on re-render
-        if (view() === 'pin-setup') {
-            const btn = $('setPinBtn');
-            const check = () => { btn.disabled = !(S._pin1.value().length === 5 && S._pin2.value().length === 5); };
-            S._pin1 = wirePin($('pin1'), val => { if (val.length === 5) S._pin2.focus(); check(); });
-            S._pin2 = wirePin($('pin2'), check);
-            S._pin1.focus();
+        app.dataset.view = view();
+        if (keepScroll) app.querySelector('.bd').scrollTop = keepScroll;
+        if (view() === 'open-number' && S.open.otpSent) {
+            S._otp = wirePin($('otp'), () => {});
+            tickResend();
         }
+        if (view() === 'open-nid-review' && S.open.ocr === 'idle') readNid();
+        if (view() === 'home') wirePromo();
+        if (['pin-setup', 'open-pin', 'change-pin'].includes(view())) {
+            S._pin1 = wirePin($('pin1'), val => { if (val.length === 5) S._pin2.focus(); });
+            S._pin2 = wirePin($('pin2'), () => {});
+            if (view() === 'change-pin') {
+                S._cur = wirePin($('curPin'), val => { if (val.length === 5) S._pin1.focus(); });
+                S._cur.focus();
+            } else S._pin1.focus();
+        }
+        if (view() === 'login') { S._login = wirePin($('loginPin'), () => {}); S._login.focus(); }
+        if (view() === 'npsb-confirm') S._npsbPin = wirePin($('npsbPin'), () => {});
         icons();
+        if (S._refocus) { const el = app.querySelector(S._refocus); if (el) el.focus({ preventScroll: true }); S._refocus = null; }
         post('view', { view: view(), wallet: S.wallet });
     }
 

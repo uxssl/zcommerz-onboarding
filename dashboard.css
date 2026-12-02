@@ -297,6 +297,18 @@ svg.lucide { width: 18px; height: 18px; flex-shrink: 0; }
   color: var(--heading);
 }
 .setup-banner-logo img { width: 24px; height: 24px; }
+/* Easy Wallet balance (Dashboard, once connected): the whole card opens the wallet */
+.ew-bal { position: relative; }
+.ew-bal:hover { border-color: #c7cdea; }
+.ew-bal .ew-bal-amt { margin-top: 1px; font-size: 18px; font-weight: 700; color: var(--heading); letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.ew-bal-link::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+.ew-bal-eye {
+  position: relative; z-index: 1; width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); background: #fff; color: var(--muted);
+}
+.ew-bal-eye:hover { color: var(--heading); background: #f8fafc; }
+.ew-bal-eye svg.lucide { width: 16px; height: 16px; }
 .setup-banner-logo.wide {
   width: auto;
   height: 28px;
@@ -1004,6 +1016,25 @@ body.modal-open { overflow: hidden; }
 }
 .ew-flow.is-inline .ew-foot { margin-top: 32px; padding: 0; border-top: 0; background: none; }
 
+/* Open a new wallet: Easy Wallet's sign-up (the SDK) in a frame, sized like the wallet itself */
+.ew-frame-box.ew-open-box { width: 100%; max-width: 440px; height: clamp(560px, calc(100dvh - 140px), 720px); box-shadow: none; }
+/* Setup modal while the Easy Wallet SDK is showing (Dashboard): the dialog takes the widget's own
+   size (420 wide, phone height). The modal's header is hidden: the SDK's header carries the close button. */
+.ew-dialog:has(#ew-step-open:not([hidden])) {
+  max-width: 420px; height: min(760px, calc(100dvh - 48px));
+  border-radius: 24px; background: #f4f6fb;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, .35);
+}
+.ew-dialog:has(#ew-step-open:not([hidden])) .ew-head { display: none; }
+.ew-dialog:has(#ew-step-open:not([hidden])) .ew-flow { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ew-flow.is-modal .ew-body:has(#ew-step-open:not([hidden])) { display: flex; flex-direction: column; padding: 0; overflow: hidden; background: #f4f6fb; }
+.ew-flow.is-modal #ew-step-open { flex: 1; min-height: 0; }
+.ew-flow.is-modal .ew-open-box { width: 100%; max-width: none; height: 100%; border: 0; border-radius: 0; }
+/* Phones: a bottom sheet */
+@media (max-width: 640px) {
+  .ew-dialog:has(#ew-step-open:not([hidden])) { max-width: none; height: 92dvh; border-radius: 20px 20px 0 0; }
+}
+
 @media (max-width: 640px) {
   .pm-gw-config { padding: 20px 16px; }
 }
@@ -1177,6 +1208,67 @@ body.bg-soft { background: #f4f6fb; }
 .pm-btn-primary:hover { background: var(--primary-hover); }
 .pm-btn-primary svg.lucide { width: 15px; height: 15px; }
 
+/* ---------- Payments: one list of methods, each set up inside its own card ---------- */
+.status-pill svg.lucide { width: 12px; height: 12px; }
+.pm-btn-outline {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; height: 38px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: 10px; background: #fff;
+  color: var(--heading); font-size: 13.5px; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.pm-btn-outline:hover { border-color: #c7cdea; background: #f8f9fd; }
+.pm-btn-outline svg.lucide { width: 15px; height: 15px; color: var(--muted); }
+.pm-badge { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #ecfdf5; color: #047857; font-size: 11.5px; font-weight: 600; }
+.pm-badge.warn { background: #fffbeb; color: #b45309; }
+
+.pm2-list { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pm2-method { border: 1px solid var(--line); border-radius: 14px; background: #fff; transition: border-color .15s ease, box-shadow .15s ease; }
+.pm2-method.open { border-color: #cfd6ee; box-shadow: 0 10px 28px -18px rgba(15, 23, 42, .3); }
+.pm2-head { display: flex; align-items: flex-start; gap: 16px; padding: 18px 20px; }
+.pm2-logo { width: 48px; height: 48px; flex-shrink: 0; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; }
+.pm2-logo svg.lucide { width: 22px; height: 22px; }
+.pm2-logo.cod { background: #ecfdf5; color: #047857; }
+.pm2-logo.ssl { background: #e8eefa; color: #2b5cb8; }
+/* SSLCOMMERZ's own wordmark stands in for the name */
+.pm2-brand img { display: block; width: auto; height: 24px; }
+.pm2-logo.ew { background: #fff; border: 1px solid var(--line); }
+.pm2-logo.ew img { width: 26px; height: 26px; }
+.pm2-main { flex: 1; min-width: 0; }
+.pm2-name { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.pm2-name h3 { margin: 0; font-size: 16px; font-weight: 600; color: var(--heading); }
+.pm2-main > p { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); }
+/* "Paused" note under a method: same line style as the trade license note, in amber */
+.pm2-main > p.pm-paused-note { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12.5px; font-weight: 500; color: #b45309; }
+.pm2-main > p.pm-paused-note[hidden] { display: none; }
+.pm2-action { display: flex; align-items: center; gap: 12px; flex-shrink: 0; align-self: center; }
+
+.pm2-body { padding: 20px; border-top: 1px solid var(--line); }
+.pm2-step h4 { margin: 0; font-size: 15px; font-weight: 600; color: var(--heading); }
+.pm2-step > p { margin: 4px 0 16px; font-size: 13.5px; color: var(--muted); }
+.pm2-step .pm-actions { margin-top: 18px; }
+.pm2-step .pm-btn-primary svg.lucide { order: 0; }
+.pm2-checklist { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 16px; padding: 0; list-style: none; }
+.pm2-checklist li { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; font-weight: 500; color: var(--text); }
+.pm2-check-ic { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #eef2ff; color: var(--primary); }
+.pm2-check-ic svg.lucide { width: 16px; height: 16px; }
+.pm2-ask { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 14px 16px; border-radius: 10px; background: #f8f9fd; }
+.pm2-ask b { font-size: 14px; font-weight: 600; color: var(--heading); }
+.pm2-ask-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.pm2-note { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 14px 16px; border: 1px solid #bbf7d0; border-radius: 10px; background: #f0fdf4; }
+.pm2-note-ic { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #fff; border: 1px solid #dcfce7; }
+.pm2-note-ic img { width: 20px; height: 20px; }
+.pm2-note > div { flex: 1; min-width: 0; }
+.pm2-note b { font-size: 14px; font-weight: 600; color: var(--heading); }
+.pm2-note p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.pm-input.pm-file { padding: 7px 8px; font-size: 13px; }
+@media (max-width: 640px) {
+  .pm2-head { flex-wrap: wrap; gap: 12px 14px; padding: 16px; }
+  .pm2-action { width: 100%; justify-content: flex-end; }
+  .pm2-body { padding: 16px; }
+  .pm2-checklist { grid-template-columns: 1fr; }
+  .pm2-ask, .pm2-note { flex-direction: column; align-items: stretch; }
+  .pm2-ask-btns > *, .pm2-note .pm-btn-outline { justify-content: center; }
+}
+
 @media (max-width: 1279px) {
   .pm-gateway { grid-template-columns: 1fr; }
   .pm-gw-info { border-right: 0; border-bottom: 1px solid var(--line); }
@@ -1348,6 +1440,9 @@ body.bg-soft { background: #f4f6fb; }
 .pm-success > p { margin: 0 auto; max-width: 320px; font-size: 13.5px; color: var(--muted); }
 .pm-success .pm-success-note { margin-top: 14px; font-size: 12.5px; }
 .pm-success-btn { width: 100%; margin-top: 18px; justify-content: center; }
+.pm-success-icon.warn { background: #fffbeb; color: #b45309; box-shadow: 0 0 0 8px rgba(255, 251, 235, .8); }
+.pm-confirm-btns { display: flex; gap: 10px; margin-top: 20px; }
+.pm-confirm-btns > * { flex: 1; justify-content: center; }
 
 /* What happens next: three steps joined by a thin line */
 .pm-steps { display: flex; justify-content: space-between; margin: 20px 0 0; padding: 0; list-style: none; }

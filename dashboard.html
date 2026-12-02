@@ -70,6 +70,21 @@
                         </button>
                         <span class="status-pill" id="ewBannerStatus" hidden></span>
                     </div>
+
+                    <!-- Same place, once Easy Wallet is connected: the wallet balance (hidden until asked).
+                         Anywhere on the card opens the full wallet in the Easy Wallet menu. -->
+                    <div class="setup-banner ew-bal" id="ewBalance" hidden>
+                        <span class="setup-banner-logo">
+                            <img src="assets/images/cashbaba-icon.svg" alt="">
+                        </span>
+                        <div class="setup-banner-text">
+                            <h3>Easy Wallet balance</h3>
+                            <p class="ew-bal-amt" id="ewBalAmt" aria-live="polite">৳ ••••••</p>
+                        </div>
+                        <button type="button" class="ew-bal-eye" id="ewBalEye" aria-pressed="false" aria-label="Show balance"
+                            onclick="toggleEwBalance()"><i data-lucide="eye"></i></button>
+                        <a class="btn-primary-sm ew-bal-link" id="ewBalLink" href="wallet.html">Open wallet <i data-lucide="arrow-right"></i></a>
+                    </div>
                 </div>
 
                 <!-- At a glance -->
@@ -235,26 +250,37 @@
     <script src="app-core.js"></script>
     <script src="dash-shell.js"></script>
     <script src="easy-wallet.js"></script>
+    <script src="easy-wallet-host.js"></script>
     <script>
         // ---- Payment gateway banner: SSLCOMMERZ with a trade license, Easy Wallet without ----
         const noLicense = !Dash.hasTradeLicense();
         document.getElementById('banner-sslcommerz').hidden = noLicense;
         document.getElementById('banner-easywallet').hidden = !noLicense;
 
+        // Not set up → the "Set up Easy Wallet" banner. Connected → the wallet balance in its place.
+        // A new wallet starts at ৳0; a linked one shows its balance (prototype: the SDK's demo balance).
+        const ewBal = { shown: false, amount: 0 };
         function renderEasyWalletBanner(status) {
-            const copy = {
-                connected: ['Easy Wallet connected', 'Customers can now pay online in your store.', 'success', 'Connected'],
-                in_review: ['Easy Wallet application submitted', "We're reviewing your documents and will notify you once it's approved.", 'warn', 'In review']
-            }[status];
-            const pill = document.getElementById('ewBannerStatus');
-            document.getElementById('ewBannerBtn').hidden = !!copy;
-            pill.hidden = !copy;
-            if (!copy) return;
-            document.getElementById('ewBannerTitle').textContent = copy[0];
-            document.getElementById('ewBannerText').textContent = copy[1];
-            pill.className = 'status-pill ' + copy[2];
-            pill.innerHTML = '<span class="dot"></span>' + copy[3];
+            const connected = status === 'connected';
+            document.getElementById('banner-easywallet').hidden = !noLicense || connected;
+            document.getElementById('ewBalance').hidden = !noLicense || !connected;
+            if (!connected) return;
+            const isNew = EasyWallet.isNew();
+            ewBal.amount = isNew ? 0 : 25200;
+            // The wallet page opens the same wallet: ৳0 for a new one, the linked one otherwise
+            document.getElementById('ewBalLink').href = 'wallet.html?state=' + (isNew ? 'new' : 'active');
+            renderEwBalance();
         }
+        function renderEwBalance() {
+            document.getElementById('ewBalAmt').textContent = ewBal.shown
+                ? '৳ ' + ewBal.amount.toLocaleString('en-IN') : '৳ ••••••';
+            const eye = document.getElementById('ewBalEye');
+            eye.setAttribute('aria-pressed', String(ewBal.shown));
+            eye.setAttribute('aria-label', ewBal.shown ? 'Hide balance' : 'Show balance');
+            eye.innerHTML = `<i data-lucide="${ewBal.shown ? 'eye-off' : 'eye'}"></i>`;
+            if (window.lucide) lucide.createIcons({ attrs: { 'stroke-width': 1.75 } });
+        }
+        function toggleEwBalance() { ewBal.shown = !ewBal.shown; renderEwBalance(); }
 
         EasyWallet.mount(document.getElementById('ewFlow'), { variant: 'modal', onDone: closeEasyWallet });
         renderEasyWalletBanner(EasyWallet.status());

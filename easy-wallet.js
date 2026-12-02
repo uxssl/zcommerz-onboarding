@@ -6,11 +6,14 @@
  * The flow opens on a choice:
  *  - "Yes, link my wallet": verify the wallet number with a code, then the wallet's status decides
  *    the result (active → link it, KYC pending → finish KYC first, not found → open a new wallet).
- *  - "No, open a new wallet": the sign-up form. The wallet number defaults to the merchant's
- *    ZCOMMERZ number (already verified at signup); a changed number is verified with a code.
+ *  - "No, open a new wallet": Easy Wallet's own sign-up, loaded from the SDK in an <iframe>
+ *    (easy-wallet-sdk.html?start=open): terms → wallet number (the ZCOMMERZ number, can be
+ *    changed) → NID front and back → check NID details → selfie → set PIN → "You're all set!".
+ *    The wallet is live straight away, like the IDCOL journey; there's no review step.
+ *    ZCOMMERZ doesn't hold the merchant's NID: the NID, selfie and PIN stay inside the Easy Wallet
+ *    frame, which reports back only 'wallet_opened' with the masked number, or asks to go back.
  *
- * Nothing is saved: the outcome ('connected' or 'in_review') is kept only while the page is open,
- * and NID details, documents and the wallet number never leave the page.
+ * Nothing is saved: the outcome ('connected') is kept only while the page is open.
  */
 (function () {
     const DEMO_NUMBER = '01700000000';   // used only when no ZCOMMERZ number is known (page opened directly)
@@ -27,16 +30,6 @@
 
     const $ = id => document.getElementById(id);
 
-    const UPLOAD_HINT = 'JPG or PNG';
-    const upload = (label, icon, accept, extra = '', row = false) => `
-        <label class="ew-upload${row ? ' row' : ''}">
-            <input type="file" accept="${accept}" ${extra}>
-            <span class="ew-upload-icon"><i data-lucide="${icon}"></i></span>
-            <img class="ew-upload-preview" alt="" hidden>
-            <span class="ew-upload-text">${label}</span>
-            ${row ? '' : `<span class="ew-upload-hint">${UPLOAD_HINT}</span>`}
-        </label>`;
-
     // Show the plain 11-digit number, no separators: 01700000000
     const formatNumber = n => n;
     // 01700000000 → 017••••0000, for showing a wallet that isn't linked yet
@@ -49,9 +42,6 @@
             <input type="text" inputmode="numeric" maxlength="1" aria-label="Code digit 3">
             <input type="text" inputmode="numeric" maxlength="1" aria-label="Code digit 4">
         </div>`;
-
-    const field = (label, attrs) => `<div><label class="ew-label">${label}</label><input class="ew-input" ${attrs}></div>`;
-    const ocr = (label, id) => field(label, `id="${id}" class="ew-input ocr" readonly placeholder="Waiting for NID"`);
 
     const TEMPLATE = `
         <div class="ew-body">
@@ -72,7 +62,7 @@
                         <span class="ew-choice-icon"><i data-lucide="wallet"></i></span>
                         <span class="ew-choice-text">
                             <b>No, open a new wallet</b>
-                            <span class="ew-choice-meta"><i data-lucide="id-card"></i>NID and a selfie</span>
+                            <span class="ew-choice-meta"><i data-lucide="id-card"></i>Terms, NID and a selfie</span>
                         </span>
                         <span class="ew-choice-go" aria-hidden="true"><i data-lucide="arrow-right"></i></span>
                     </button>
@@ -134,141 +124,21 @@
                 <div class="ew-section" id="ewLinkResult" hidden aria-live="polite"></div>
             </section>
 
-            <section class="ew-step" id="ew-step-form" hidden>
-                <div class="ew-step-head">
-                    <button type="button" class="ew-back inline" onclick="EasyWallet.backToChoice()"><i data-lucide="arrow-left"></i>Back</button>
-                    <div class="ew-intro left">
-                        <h4>Open a new Easy Wallet</h4>
-                        <p>Verify your number and upload your NID. We'll review it before it goes live.</p>
-                    </div>
+            <!-- Open a new wallet: Easy Wallet's sign-up runs in its own frame (the SDK), so the NID
+                 and selfie go straight to Easy Wallet and never touch the ZCOMMERZ page -->
+            <section class="ew-step" id="ew-step-open" hidden>
+                <div class="ew-frame-box ew-open-box">
+                    <iframe id="ewOpenFrame" class="ew-frame" title="Open a new Easy Wallet"
+                        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                        allow="camera" referrerpolicy="strict-origin-when-cross-origin"></iframe>
                 </div>
-
-                <!-- Wallet number: ZCOMMERZ number by default, can be changed and re-verified -->
-                <div class="ew-section">
-                    <div class="ew-section-title"><i data-lucide="smartphone"></i>Easy Wallet number</div>
-
-                    <div id="ewNumberView">
-                        <div class="ew-verified">
-                            <span id="ewFormMobile"></span>
-                            <span class="ew-verified-right">
-                                <span class="ew-verified-tag"><i data-lucide="badge-check"></i><span class="ew-verified-word">Verified</span></span>
-                                <span class="ew-verified-sep" aria-hidden="true"></span>
-                                <button type="button" class="ew-link" onclick="EasyWallet.editNumber()">Change</button>
-                            </span>
-                        </div>
-                        <p class="ew-hint" id="ewNumberHint">Your ZCOMMERZ account number. Change it if you want a different wallet number.</p>
-                    </div>
-
-                    <div id="ewNumberEdit" class="ew-number-edit" hidden>
-                        <div class="ew-field-row">
-                            <div class="ew-phone">
-                                <span>+88</span>
-                                <input type="tel" id="ewMobile" aria-label="Easy Wallet number" inputmode="numeric" maxlength="11" placeholder="01XXXXXXXXX" autocomplete="tel-national">
-                            </div>
-                            <button type="button" class="ew-btn-primary" id="ewSendBtn" onclick="EasyWallet.sendOtp()">Send code</button>
-                        </div>
-                        <p class="ew-error" id="ewMobileError" hidden>Enter a valid 11-digit number starting with 01.</p>
-
-                        <div id="ewOtpBlock" class="ew-otp-block" hidden>
-                            <p class="ew-hint">Enter the 4-digit code sent to <b id="ewMobileDisplay"></b></p>
-                            <div class="ew-field-row">
-                                ${otpBoxes('ewOtp')}
-                                <button type="button" class="ew-btn-primary" onclick="EasyWallet.verifyOtp()">Verify</button>
-                            </div>
-                            <p class="ew-error" id="ewOtpError" hidden>Enter the 4-digit code.</p>
-                            <div class="ew-resend">
-                                <button type="button" id="ewResend" onclick="EasyWallet.resendOtp()" disabled><i data-lucide="rotate-ccw"></i>Resend code</button>
-                                <span id="ewTimer">in 00:30</span>
-                            </div>
-                        </div>
-
-                        <button type="button" class="ew-link ew-cancel" onclick="EasyWallet.cancelEdit()">Keep current number</button>
-                    </div>
-                </div>
-
-                <div class="ew-section">
-                    <div class="ew-section-title"><i data-lucide="id-card"></i>NID &amp; verification</div>
-                    <div class="ew-grid-3" id="ewNidUploads">
-                        ${upload('NID front', 'id-card', 'image/*', 'data-nid')}
-                        ${upload('NID back', 'id-card', 'image/*', 'data-nid')}
-                        ${upload('Liveness photo', 'camera', 'image/*', 'capture="user"')}
-                    </div>
-                </div>
-
-                <!-- HIDDEN FOR NOW: NID details, additional info, business details and nominee.
-                     To bring them back, delete this comment line and the closing marker below.
-                <div class="ew-section">
-                    <div class="ew-section-title"><i data-lucide="sparkles"></i>Auto-filled from NID
-                        <span class="ew-chip" id="ewOcrState">Upload NID to fill</span></div>
-                    <div class="ew-grid-2">
-                        ${ocr('Full name', 'ocrName')}
-                        ${ocr('NID number', 'ocrNid')}
-                        ${ocr("Father's name", 'ocrFather')}
-                        ${ocr("Mother's name", 'ocrMother')}
-                        ${ocr('Date of birth', 'ocrDob')}
-                        ${ocr('Gender', 'ocrGender')}
-                        ${ocr('Permanent address', 'ocrAddress')}
-                        ${field('Present address', 'placeholder="Enter present address"')}
-                    </div>
-                </div>
-
-                <div class="ew-section">
-                    <div class="ew-section-title"><i data-lucide="pencil"></i>Additional info</div>
-                    <div class="ew-grid-2">
-                        ${field('Occupation', 'value="Business" readonly')}
-                        ${field('Income source', 'placeholder="e.g. Online sales"')}
-                        ${field('Monthly income (৳)', 'type="number" min="0" placeholder="e.g. 50000"')}
-                    </div>
-                    <div class="ew-grid-2 mt">
-                        <div>
-                            <label class="ew-label">Proof of occupation
-                                <span class="ew-help" title="Upload a photo of your social media page to show your occupation"><i data-lucide="circle-help"></i></span></label>
-                            ${upload('Click to upload', 'cloud-upload', 'image/*,.pdf', '', true)}
-                        </div>
-                        <div>
-                            <label class="ew-label">Picture of workplace
-                                <span class="ew-help" title="Upload a photo of your workplace (shop, factory, or product room)"><i data-lucide="circle-help"></i></span></label>
-                            ${upload('Click to upload', 'cloud-upload', 'image/*', '', true)}
-                        </div>
-                    </div>
-                </div>
-
-                <div class="ew-section">
-                    <div class="ew-section-title"><i data-lucide="map-pin"></i>Business details</div>
-                    <div class="ew-grid-2">
-                        ${field('Business or shop name', 'id="ewShopName" placeholder="Enter business or shop name"')}
-                        ${field('Business address', 'placeholder="Enter business address"')}
-                    </div>
-                </div>
-
-                <div class="ew-section">
-                    <div class="ew-section-title"><i data-lucide="user-round-check"></i>Nominee</div>
-                    <div class="ew-grid-2">
-                        ${field('Name of nominee', 'placeholder="Enter nominee name"')}
-                        ${field('Relation', 'placeholder="e.g. Spouse"')}
-                        <div><label class="ew-label">Nominee NID front</label>${upload('Click to upload', 'cloud-upload', 'image/*', '', true)}</div>
-                        <div><label class="ew-label">Nominee NID back</label>${upload('Click to upload', 'cloud-upload', 'image/*', '', true)}</div>
-                    </div>
-                </div>
-                END HIDDEN FOR NOW -->
-
-                <!-- HIDDEN FOR NOW: card requirement. Delete these comment markers to bring it back.
-                <div class="ew-section ew-inline">
-                    <span class="ew-section-title flat"><i data-lucide="credit-card"></i>Do you need a card?</span>
-                    <div class="ew-radios">
-                        <label><input type="radio" name="ewCard" value="yes"> Yes</label>
-                        <label><input type="radio" name="ewCard" value="no"> No</label>
-                    </div>
-                </div>
-                -->
-
             </section>
 
             <section class="ew-step" id="ew-step-done" hidden>
                 <div class="ew-intro">
-                    <span class="ew-intro-icon big amber" id="ewDoneIcon"><i data-lucide="clock"></i></span>
-                    <h4 id="ewDoneTitle">Application submitted</h4>
-                    <p id="ewDoneText">We're reviewing your Easy Wallet application and will notify you once it's approved.</p>
+                    <span class="ew-intro-icon big green" id="ewDoneIcon"><i data-lucide="circle-check"></i></span>
+                    <h4 id="ewDoneTitle">Easy Wallet linked</h4>
+                    <p id="ewDoneText">Customers can now pay online in your store.</p>
                 </div>
                 <div class="ew-done-summary" id="ewDoneSummary" hidden>
                     <span class="ew-choice-icon"><i data-lucide="wallet"></i></span>
@@ -280,18 +150,6 @@
                 <a class="ew-btn-primary" id="ewWalletLink" href="wallet.html"><i data-lucide="wallet"></i><span>Go to wallet</span></a>
                 <button type="button" class="ew-link" id="ewDoneBtn" onclick="EasyWallet.done()">Back to dashboard</button>
             </section>
-        </div>
-
-        <div class="ew-foot" id="ewFoot" hidden>
-            <div class="ew-foot-left">
-                <label class="ew-terms">
-                    <input type="checkbox" id="ewTerms">
-                    <span>I agree to the <a href="#">Terms &amp; Conditions</a>.</span>
-                </label>
-                <span class="ew-foot-note" id="ewFootNote"></span>
-            </div>
-            <button type="button" class="ew-btn-primary" id="ewSubmit" onclick="EasyWallet.submit()" disabled>
-                <i data-lucide="check"></i>Submit application</button>
         </div>`;
 
     // Demo: the outcome lives only while the page is open, so every reload starts fresh.
@@ -324,35 +182,26 @@
     function show(step) {
         clearInterval(ew.timer);
         document.querySelectorAll('.ew-step').forEach(s => s.hidden = s.id !== 'ew-step-' + step);
-        $('ewFoot').hidden = step !== 'form';
         if (step === 'done' && ew.opts.focus !== false) $('ewWalletLink').focus();
     }
 
-    // Final screen for the current status: linked wallet, or application in review.
+    // Final screen: a linked wallet, or a new one that's live. Both are ready to take payments.
     // With onWallet (Payments page) the wallet itself loads just below, so this screen shrinks to a
     // one-line summary of which wallet payments go to: no big success message, no "Go to wallet".
     function showSubmitted() {
-        const linked = getStatus() === 'connected';
+        const isNew = !!ew.isNew;
         const compact = !!ew.opts.onWallet;
         $('ew-step-done').classList.toggle('compact', compact);
-        $('ewDonePill').className = 'status-pill ' + (linked ? 'success' : 'warn');
-        $('ewDonePill').innerHTML = '<span class="dot"></span>' + (linked ? 'Linked' : 'In review');
-        $('ewDoneIcon').className = 'ew-intro-icon big ' + (linked ? 'green' : 'amber');
-        $('ewDoneIcon').innerHTML = `<i data-lucide="${linked ? 'circle-check' : 'clock'}"></i>`;
-        $('ewDoneTitle').textContent = linked ? 'Easy Wallet linked' : 'Application submitted';
-        $('ewDoneText').textContent = linked
-            ? 'Customers can now pay online in your store.'
-            : "We're reviewing your Easy Wallet application and will notify you once it's approved.";
-        $('ewDoneSummary').hidden = !linked && !compact;
+        $('ewDonePill').className = 'status-pill success';
+        $('ewDonePill').innerHTML = '<span class="dot"></span>' + (isNew ? 'Active' : 'Linked');
+        $('ewDoneTitle').textContent = isNew ? 'Your Easy Wallet is ready' : 'Easy Wallet linked';
+        $('ewDoneText').textContent = 'Customers can now pay online in your store.';
+        $('ewDoneSummary').hidden = false;
         $('ewDoneNumber').textContent = '+88 ' + formatNumber(ew.linkNumber || ew.mobile);
-        $('ewDoneHint').textContent = linked
-            ? 'Payments go to this wallet. Use the switch above to pause online payments at any time.'
-            : compact ? "Easy Wallet is reviewing your application. We'll let you know once it's approved."
-                : 'You can keep setting up your store while we review it.';
+        $('ewDoneHint').textContent = 'Payments go to this wallet. Use the switch above to pause online payments at any time.';
         $('ewDoneBtn').hidden = !ew.opts.onDone;
-        // Linked wallet → the wallet is ready to use. New wallet → its status (in review, then set PIN).
-        $('ewWalletLink').href = 'wallet.html?state=' + (linked ? 'active' : 'in_review');
-        $('ewWalletLink').querySelector('span').textContent = linked ? 'Go to wallet' : 'See wallet status';
+        // A new wallet opens with a ৳0 balance; a linked one with its own
+        $('ewWalletLink').href = 'wallet.html?state=' + (isNew ? 'new' : 'active');
         // On the Payments page the wallet loads just below, so the button scrolls to it instead
         $('ewWalletLink').onclick = ew.opts.onWallet ? e => { e.preventDefault(); ew.opts.onWallet(); } : null;
         icons();
@@ -422,21 +271,6 @@
         icons();
     }
 
-    // Submit needs the terms ticked and no unverified number change in progress
-    function updateSubmit() {
-        $('ewSubmit').disabled = !$('ewTerms').checked || ew.editing;
-        $('ewFootNote').textContent = ew.editing ? 'Verify the new number, or keep the current one, to submit.' : '';
-    }
-
-    function renderNumber(hint) {
-        $('ewFormMobile').textContent = '+88 ' + formatNumber(ew.mobile);
-        $('ewNumberHint').textContent = hint ||
-            'Your ZCOMMERZ account number. Change it if you want a different wallet number.';
-        $('ewNumberView').hidden = ew.editing;
-        $('ewNumberEdit').hidden = !ew.editing;
-        updateSubmit();
-    }
-
     function startTimer(resendId = 'ewResend', timerId = 'ewTimer') {
         let left = 30;
         const resend = $(resendId);
@@ -456,59 +290,7 @@
         }, 1000);
     }
 
-    function onUpload(input) {
-        const label = input.closest('.ew-upload');
-        const text = label.querySelector('.ew-upload-text');
-        const hint = label.querySelector('.ew-upload-hint');
-        const icon = label.querySelector('.ew-upload-icon');
-        const preview = label.querySelector('.ew-upload-preview');
-        if (!label.dataset.label) label.dataset.label = text.textContent;
-        const file = input.files && input.files[0];
-        label.classList.toggle('has-file', !!file);
-        text.textContent = file ? file.name : label.dataset.label;
-        if (hint) hint.textContent = file ? 'Replace' : UPLOAD_HINT;
-
-        // Show a thumbnail of the picked image; it stays in the browser only
-        if (preview.src) URL.revokeObjectURL(preview.src);
-        const isImage = file && file.type.startsWith('image/');
-        if (isImage) preview.src = URL.createObjectURL(file);
-        else preview.removeAttribute('src');
-        preview.hidden = !isImage;
-        icon.hidden = isImage;
-        if (input.hasAttribute('data-nid')) maybeRunOcr();
-    }
-
-    // Prototype OCR: once both NID sides are uploaded, fill the read-only fields with placeholders
-    function maybeRunOcr() {
-        const nid = [...document.querySelectorAll('#ewNidUploads input[data-nid]')];
-        if (!nid.every(i => i.files && i.files.length)) return;
-        const chip = $('ewOcrState');
-        if (!chip) return;   // auto-filled NID fields are hidden for now
-        chip.textContent = 'Reading NID…';
-        setTimeout(() => {
-            const user = (window.ZCommerz && window.ZCommerz.state && window.ZCommerz.state.user) || {};
-            const values = {
-                ocrName: user.name || '[FULL_NAME]',
-                ocrNid: '[NID_NUMBER]',
-                ocrFather: "[FATHER'S_NAME]",
-                ocrMother: "[MOTHER'S_NAME]",
-                ocrDob: '[DATE_OF_BIRTH]',
-                ocrGender: '[GENDER]',
-                ocrAddress: '[PERMANENT_ADDRESS]'
-            };
-            Object.entries(values).forEach(([id, v]) => {
-                $(id).value = v;
-                $(id).classList.add('filled');
-            });
-            chip.textContent = 'Filled from NID';
-            chip.classList.add('ok');
-        }, 800);
-    }
-
     function wireInputs(root) {
-        root.querySelectorAll('.ew-upload input[type=file]').forEach(i => i.addEventListener('change', () => onUpload(i)));
-        $('ewTerms').addEventListener('change', updateSubmit);
-        $('ewMobile').addEventListener('keydown', e => { if (e.key === 'Enter') EasyWallet.sendOtp(); });
         $('ewLinkMobile').addEventListener('keydown', e => { if (e.key === 'Enter') EasyWallet.sendLinkOtp(); });
         // Editing the number after a code was sent starts over for that number
         $('ewLinkMobile').addEventListener('input', () => {
@@ -518,7 +300,6 @@
             $('ewLinkResult').hidden = true;
             setLinkStage(1);
         });
-        wireOtp(root, '#ewOtp', () => EasyWallet.verifyOtp());
         wireOtp(root, '#ewLinkOtp', () => EasyWallet.verifyLink());
     }
 
@@ -545,6 +326,26 @@
                 boxes[Math.min(digits.length, boxes.length) - 1].focus();
             });
         });
+    }
+
+    // Load Easy Wallet's sign-up in the frame. Only the masked number goes in; only the outcome comes back.
+    function openNew(number, verifiedNow) {
+        show('open');
+        const frame = $('ewOpenFrame');
+        if (!window.EasyWalletHost) return;   // easy-wallet-host.js isn't on this page
+        EasyWalletHost.load(frame, {
+            start: 'open',
+            mobile: maskNumber(number),
+            numberNote: verifiedNow ? 'verified_now' : 'zcommerz',
+            // In a modal (Dashboard), the close button goes in the SDK's own header
+            closable: !!ew.opts.onDone,
+            onRequest: name => {
+                if (name === 'cancel_open') EasyWallet.backToChoice();
+                if (name === 'dismiss') EasyWallet.done();
+            },
+            onEvent: (name, msg) => { if (name === 'wallet_opened') EasyWallet.opened(msg.mobile); }
+        });
+        if (ew.opts.focus !== false) frame.focus();
     }
 
     window.EasyWallet = {
@@ -575,7 +376,7 @@
 
         chooseNew() {
             this.reset();
-            show('form');
+            openNew(ew.mobile, false);
         },
 
         // ---- Link an existing wallet ----
@@ -592,10 +393,8 @@
 
         sendLinkOtp() {
             const input = $('ewLinkMobile');
-            const value = input.value.trim();
-            const valid = /^01\d{9}$/.test(value);
-            $('ewLinkMobileError').hidden = valid;
-            if (!valid) { input.focus(); return; }
+            const value = input.value.trim() || zcommerzNumber();   // demo: no checks, any number goes
+            $('ewLinkMobileError').hidden = true;
             ew.linkNumber = value;
             $('ewLinkMobileDisplay').textContent = '+88 ' + formatNumber(value);
             document.querySelectorAll('#ewLinkOtp input').forEach(i => i.value = '');
@@ -613,10 +412,7 @@
         },
 
         verifyLink() {
-            const code = [...document.querySelectorAll('#ewLinkOtp input')].map(i => i.value).join('');
-            const ok = /^\d{4}$/.test(code);   // prototype: any 4 digits pass
-            $('ewLinkOtpError').hidden = ok;
-            if (!ok) return;
+            $('ewLinkOtpError').hidden = true;   // demo: any code (or none) verifies
             clearInterval(ew.timer);
             $('ewLinkOtpBlock').hidden = true;
             setLinkStage(3);
@@ -643,6 +439,7 @@
         },
 
         confirmLink() {
+            ew.isNew = false;
             setStatus('connected');
             showSubmitted();
         },
@@ -652,8 +449,7 @@
             const number = ew.linkNumber;
             this.reset();
             ew.mobile = number;
-            renderNumber('Verified just now. This will be your Easy Wallet number.');
-            show('form');
+            openNew(number, true);
         },
 
         reset() {
@@ -661,91 +457,28 @@
             ew.mobile = zcommerzNumber();
             ew.pending = '';
             ew.editing = false;
-            document.querySelectorAll('#ew-step-form input').forEach(i => {
-                if (i.type === 'file') { i.value = ''; onUpload(i); }
-                else if (i.type === 'checkbox') i.checked = false;
-                else if (i.type === 'radio') i.checked = false;   // no default answer
-                else if (!i.readOnly || i.classList.contains('ocr')) i.value = '';
-            });
-            $('ewTerms').checked = false;
-            document.querySelectorAll('#ew-step-form .ocr').forEach(i => i.classList.remove('filled'));
-            // These fields are hidden for now, so only touch them if they're on the page
-            if ($('ewOcrState')) {
-                $('ewOcrState').textContent = 'Upload NID to fill';
-                $('ewOcrState').classList.remove('ok');
-            }
-            const store = (window.ZCommerz && window.ZCommerz.state && window.ZCommerz.state.store) || {};
-            if (store.name && $('ewShopName')) $('ewShopName').value = store.name;
-            renderNumber();
         },
 
         stop() { clearInterval(ew.timer); },
 
         show,
 
-        // ---- Change the wallet number ----
-        editNumber() {
-            ew.editing = true;
-            $('ewMobile').value = '';
-            $('ewMobileError').hidden = true;
-            $('ewOtpBlock').hidden = true;
-            renderNumber();
-            $('ewMobile').focus();
-        },
-
-        cancelEdit() {
-            clearInterval(ew.timer);
-            ew.editing = false;
-            renderNumber();
-        },
-
-        sendOtp() {
-            const input = $('ewMobile');
-            const value = input.value.trim();
-            const valid = /^01\d{9}$/.test(value);
-            $('ewMobileError').hidden = valid;
-            if (!valid) { input.focus(); return; }
-            ew.pending = value;
-            $('ewMobileDisplay').textContent = '+88 ' + formatNumber(value);
-            document.querySelectorAll('#ewOtp input').forEach(i => i.value = '');
-            $('ewOtpError').hidden = true;
-            $('ewOtpBlock').hidden = false;
-            startTimer();
-            document.querySelector('#ewOtp input').focus();
-        },
-
-        resendOtp() {
-            document.querySelectorAll('#ewOtp input').forEach(i => i.value = '');
-            startTimer();
-        },
-
-        verifyOtp() {
-            const code = [...document.querySelectorAll('#ewOtp input')].map(i => i.value).join('');
-            const ok = /^\d{4}$/.test(code);   // prototype: any 4 digits pass
-            $('ewOtpError').hidden = ok;
-            if (!ok) return;
-            clearInterval(ew.timer);
-            ew.mobile = ew.pending;
-            ew.editing = false;
-            renderNumber('New number verified. This will be your Easy Wallet number.');
-        },
-
-        submit() {
-            if ($('ewSubmit').disabled) return;
+        // The Easy Wallet frame finished its sign-up (PIN set, "Done" tapped): the new wallet is live
+        opened(maskedNumber) {
             ew.linkNumber = '';   // the new wallet uses ew.mobile
-            setStatus('in_review');
-            showSubmitted();
-        },
-
-        // The wallet number in use: the linked one, or the number on the new wallet application
-        number() { return ew.linkNumber || ew.mobile || ''; },
-
-        // The wallet was approved (reported by the wallet itself): show it as linked
-        approve() {
-            if (getStatus() !== 'in_review') return;
+            ew.isNew = true;
+            if (maskedNumber) ew.mobile = maskedNumber;
             setStatus('connected');
-            showSubmitted();
+            // The frame already said "You're all set!": close the setup (Dashboard shows the balance),
+            // no second success screen. Without onDone, fall back to the summary screen.
+            if (ew.opts.onDone) ew.opts.onDone(); else showSubmitted();
         },
+
+        // A new wallet (৳0 balance) rather than a linked one
+        isNew() { return !!ew.isNew; },
+
+        // The wallet number in use: the linked one, or the new wallet's number
+        number() { return ew.linkNumber || ew.mobile || ''; },
 
         done() {
             if (ew.opts.onDone) ew.opts.onDone();
