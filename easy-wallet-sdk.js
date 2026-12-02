@@ -79,15 +79,29 @@
         'Mutual Trust Bank', 'Prime Bank', 'Sonali Bank'];
     const TRANSFER_MIN = 100;
 
+    // ---------- notifications (newest first) ----------
+    S.notes = [];
+    function note(ic, tone, title, text, when, unread = true) { return { ic, tone, title, text, when, unread }; }
+    function welcomeNote() { return note('party-popper', 'indigo', 'Welcome to Easy Wallet', 'Your wallet is live. Send money to any bank with NPSB Transfer.', dateStr(), true); }
+    function notify(ic, tone, title, text) { S.notes.unshift(note(ic, tone, title, text, dateStr(0, true))); }
+    const unreadCount = () => S.notes.filter(n => n.unread).length;
+
     // ---------- demo start state ----------
     (function seed() {
         const added = (amt, days, src) => ({ dir: 'in', kind: 'add', title: 'Money added', meta: SOURCES[src].label + ' · ' + dateStr(-days), amount: amt });
         const map = {
             none: () => {},
-            new: () => { S.wallet = 'active'; S.balance = 0; },
+            new: () => { S.wallet = 'active'; S.balance = 0; S.notes = [welcomeNote()]; },
             in_review: () => { S.wallet = 'in_review'; },
             pin_pending: () => { S.wallet = 'pin_pending'; },
-            active: () => { S.wallet = 'active'; S.balance = 25200; S.txns = [added(20000, 3, 'card'), added(5200, 17, 'mfs')]; },
+            active: () => {
+                S.wallet = 'active'; S.balance = 25200; S.txns = [added(20000, 3, 'card'), added(5200, 17, 'mfs')];
+                S.notes = [
+                    note('wallet', 'green', 'Money added', '৳20,000.00 added from your card.', dateStr(-3), true),
+                    note('shield-check', 'indigo', 'Keep your PIN safe', 'Easy Wallet will never call or text you for your PIN.', dateStr(-10), true),
+                    note('wallet', 'green', 'Money added', '৳5,200.00 added from mobile banking.', dateStr(-17), false)
+                ];
+            },
             low_balance: () => { S.wallet = 'active'; S.balance = 1200; S.txns = [added(1200, 6, 'mfs')]; },
             paused: () => { S.wallet = 'paused'; S.balance = 25200; S.txns = [added(25200, 3, 'card')]; },
             locked: () => { S.wallet = 'locked'; S.balance = 25200; S.txns = [added(25200, 3, 'card')]; }
@@ -105,7 +119,15 @@
         ocr: 'idle',                     // idle | reading | done
         face: 'idle'                     // idle | checking | done
     };
+    // The wallet menu: the first time, set a PIN; after that, log in with it.
+    // Demo: the browser remembers only that a PIN was set, never the PIN. ?fresh=1 forgets it.
+    const PIN_KEY = 'easywallet.pinSet';
+    const pinIsSet = () => { try { return localStorage.getItem(PIN_KEY) === '1'; } catch (e) { return false; } };
+    const markPinSet = () => { try { localStorage.setItem(PIN_KEY, '1'); } catch (e) { /* storage blocked: ask again next time */ } };
+    if (params.has('fresh')) { try { localStorage.removeItem(PIN_KEY); } catch (e) { /* nothing to forget */ } }
+
     if (params.get('start') === 'open') S.stack = ['open-terms'];
+    else if (S.wallet === 'active') S.stack = [pinIsSet() ? 'login' : 'first-pin'];
     S.npsb = {};
 
     // ---------- helpers ----------
@@ -246,22 +268,25 @@
         ${TAKA(46, 48.6, 12).replace('fill="currentColor"', 'fill="#fff"')}
         <circle cx="56" cy="18" r="1.6" fill="#9db8f0"/><circle cx="8" cy="40" r="1.6" fill="#9db8f0"/></svg>`;
 
+    // Not in this release: tapping opens "Coming soon"
+    const FEATURES = [
+        { name: 'Add Money', ic: IC.addMoney, tone: 'indigo' },
+        { name: 'Top Up', ic: IC.phone, tone: 'sky' },
+        { name: 'Pay Bill', ic: IC.payBill, tone: 'green' }
+    ];
+
     VIEWS.home = () => ({
-        title: 'Your wallet', homeHead: true, nav: 'home',
-        body: `<div class="stack home">
+        title: 'Your wallet', homeHead: true,
+        body: `<div class="stack">
             ${S.toast ? `<div class="toast">${icon('circle-check')}<span>${esc(S.toast)}</span></div>` : ''}
             ${balanceCard()}
-            <div class="svc-grid${S.wallet === 'active' ? '' : ' off'}">${SERVICES.map(v => `
-                <button type="button" class="svc" data-act="${S.wallet === 'active' ? v.act : 'setup-first'}" data-name="${v.name}">
-                    <span class="svc-ic ${v.tone}">${icon(v.ic)}</span>
-                    <span class="svc-text"><b>${v.name}</b><span>${v.sub}</span></span>
-                </button>`).join('')}</div>
-            <div class="promo-wrap">
-                <div class="promo" id="promo">${PROMOS.map(([t, d]) => `
-                    <div class="promo-slide"><div class="promo-text"><h3>${t}</h3><p>${d}</p></div>
-                        <span class="promo-art">${PROMO_ART}</span></div>`).join('')}</div>
-                <div class="dots" aria-hidden="true">${PROMOS.map((_, i) => `<span${i === 0 ? ' class="on"' : ''}></span>`).join('')}</div>
+            <div>
+                <h2 class="section-title">Features</h2>
+                <div class="feat-grid">${FEATURES.map(f => `
+                    <button type="button" class="feat" data-act="soon" data-name="${f.name}">
+                        <span class="ic-badge ${f.tone}">${f.ic}</span><b>${f.name}</b></button>`).join('')}</div>
             </div>
+            <div class="card">${activity(3)}</div>
         </div>`
     });
 
@@ -269,19 +294,24 @@
     function balanceCard() {
         const mark = `<img class="bal-mark" src="assets/images/cashbaba-icon.svg" alt="">`;
         if (S.wallet === 'active') {
-            const amount = S.hideBalance ? '<span class="bal-dots" aria-label="Hidden">৳ ••••••</span>' : tkHome(S.balance);
-            // Not in this release: opens "Coming soon"
-            const act = (name, ic, label, soon) => `<button type="button" class="bal-act" data-act="${soon ? 'soon' : name}"
-                data-name="${label}"><span class="bal-btn">${icon(ic)}</span>${label}</button>`;
-            return `<div class="bal-card">${mark}
-                <div class="bal-label">Total Balance</div>
-                <div class="bal-row"><span class="bal-amt">${amount}</span>
-                    <button type="button" class="bal-eye" data-act="toggle-balance" aria-pressed="${!S.hideBalance}"
+            // The earlier wallet card: store, "Powered by", balance, and Transfer + History
+            const amount = S.hideBalance
+                ? '<span class="cur">৳</span><span class="dots" aria-label="Hidden">••••••</span>'
+                : `<span class="cur">৳</span>${tk(S.balance).slice(1)}`;
+            const act = (name, ic, label) => `<button type="button" class="wa" data-act="${name}"><span class="ic">${ic}</span>${label}</button>`;
+            return `<div class="wallet">
+                <div class="wallet-top">
+                    <span class="store-chip"><span class="mono">${esc(initials(S.merchant.store))}</span>
+                        <span><b>${esc(S.merchant.store)}</b><small>${esc(S.merchant.mobile)}</small></span></span>
+                    <span class="powered">Powered by ${logo}<b>Easy Wallet</b></span>
+                </div>
+                <div class="wallet-label">Available balance</div>
+                <div class="wallet-balance"><span class="amt">${amount}</span>
+                    <button type="button" class="reveal" data-act="toggle-balance" aria-pressed="${!S.hideBalance}"
                         aria-label="${S.hideBalance ? 'Show balance' : 'Hide balance'}">${icon(S.hideBalance ? 'eye' : 'eye-off')}</button></div>
-                <div class="bal-acts">
-                    ${act('add', 'plus', 'Add Money', true)}
-                    ${act('pay', 'arrow-up-right', 'Pay ZCOMMERZ', true)}
-                    ${act('npsb', 'arrow-left-right', 'NPSB Transfer')}
+                <div class="wallet-actions two">
+                    ${act('npsb', IC.bank, 'Transfer')}
+                    ${act('history', IC.history, 'History')}
                 </div></div>`;
         }
         const cta = (pill, title, text, btn) => `<div class="bal-card cta">${mark}
@@ -329,7 +359,7 @@
                 <span class="txn-amt ${t.dir}">${t.dir === 'in' ? '+' : '−'}${tk(t.amount)}</span></div>`).join('');
     }
 
-    VIEWS.history = () => ({ title: 'History', nav: 'history', body: `<div class="card">${activity(0)}</div>` });
+    VIEWS.history = () => ({ title: 'History', back: true, body: `<div class="card">${activity(0)}</div>` });
 
     // --- Reset PIN: Easy Wallet confirms it's the owner (hand-off), then back here to set a new PIN ---
     VIEWS.ekyc = () => ({
@@ -557,6 +587,7 @@
         S.hideBalance = true;
         S.pinTries = 0;
         S.merchant.mobile = S.open.number;
+        S.notes = [welcomeNote()];
         openSheet(`
             <div class="status" style="padding:14px 0 4px">
                 <div class="status-ic">${icon('check')}</div>
@@ -715,7 +746,20 @@
         };
     };
 
-    // --- Profile (tap the avatar): who the wallet belongs to, and resetting the PIN ---
+    // --- Notifications (bell on the home) ---
+    VIEWS.notes = () => ({
+        title: 'Notifications', back: true,
+        headRight: unreadCount() ? `<button type="button" class="hd-action" data-act="notes-read">${icon('check-check')}Mark all read</button>` : '',
+        body: S.notes.length ? `<div class="note-list">${S.notes.map((n, i) => `
+            <button type="button" class="note-row${n.unread ? ' unread' : ''}" data-act="note-open" data-i="${i}">
+                <span class="ic-badge sm ${n.tone}">${icon(n.ic)}</span>
+                <span class="note-text"><b>${esc(n.title)}</b><span>${esc(n.text)}</span><small>${esc(n.when)}</small></span>
+                ${n.unread ? '<span class="note-dot" aria-label="Unread"></span>' : ''}
+            </button>`).join('')}</div>`
+            : `<div class="card"><div class="empty"><span class="ic-badge slate">${icon('bell')}</span>No notifications yet.</div></div>`
+    });
+
+    // --- Profile (tap the avatar): who the wallet belongs to, and changing the PIN ---
     VIEWS.profile = () => ({
         title: 'Profile', back: true,
         body: `<div class="stack">
@@ -733,15 +777,26 @@
                 <div class="ben-list">
                 <button type="button" class="ben-row" data-act="change-pin">
                     <span class="c-ic">${icon('lock-keyhole')}</span>
-                    <span class="c-text"><b>Change PIN</b><span>Know your PIN? Choose a new one</span></span>
-                    ${icon('chevron-right')}</button>
-                <button type="button" class="ben-row" data-act="reset-pin">
-                    <span class="c-ic">${icon('key-round')}</span>
-                    <span class="c-text"><b>Reset PIN</b><span>Forgot your PIN? Confirm it's you and set a new one</span></span>
+                    <span class="c-text"><b>Change PIN</b><span>Choose a new PIN</span></span>
                     ${icon('chevron-right')}</button>
                 </div>
             </div>
         </div>`
+    });
+
+    // --- First time in the wallet: set the PIN ---
+    VIEWS['first-pin'] = () => ({
+        title: 'Set wallet PIN',
+        body: `<div class="stack">
+            <div class="step-head"><span class="brand-line">${logo}Welcome to Easy Wallet</span>
+                <h2>Set your wallet PIN</h2>
+                <p>You'll use this 5-digit PIN to log in and approve every payment. Never share it with anyone.</p></div>
+            ${newPinFields()}
+            <div class="note-box">${icon('shield-check')}
+                <div><b>Avoid easy PINs</b><ul><li>Digits in order, like 12345 or 54321</li>
+                    <li>The same digit, like 11111</li><li>Part of your birth date or mobile number</li></ul></div></div>
+        </div>`,
+        foot: `<button type="button" class="btn btn-primary block" id="setPinBtn" data-act="first-pin-submit">Set PIN</button>`
     });
 
     // --- Log in with the wallet PIN (a wallet that already has one) ---
@@ -1159,6 +1214,7 @@
             S.lastTransfer = { id: txnId(), amount: amt, charge: NPSB_CHARGE, bank: n.bank, to: n.name, note: n.note.trim(),
                 acct: '••••' + last4(n.acct), when: dateStr(0, true) };
             S.txns.unshift({ dir: 'out', kind: 'transfer', title: 'NPSB transfer', meta: n.bank + ' · ' + dateStr(), amount: total });
+            notify('arrow-left-right', 'sky', 'NPSB transfer sent', `${tk(amt)} sent to ${n.name || n.bank} (${n.bank}).`);
             S.npsb = npsbFresh();             // the full account number isn't kept
             emit('transfer_sent');
             go('transfer-success', { replace: true });
@@ -1215,6 +1271,7 @@
         'open-to-pin': () => go('open-pin'),
         'open-pin-submit': () => {
             S._pin1 = S._pin2 = null;            // drop the PIN; nothing keeps it
+            markPinSet();
             finishOpen();
         },
         // Embedded, the host closes the sign-up (Dashboard: back to the balance card). Standalone: the wallet.
@@ -1250,6 +1307,7 @@
             S.wallet = 'active';
             S.pinTries = 0;
             emit(S.pinMode === 'reset' ? 'pin_reset' : 'wallet_active');
+            if (S.pinMode === 'reset') notify('key-round', 'indigo', 'PIN reset', "You set a new wallet PIN. If this wasn't you, contact Easy Wallet.");
             S.stack = ['home'];
             render();
             walletActiveSheet();
@@ -1306,9 +1364,17 @@
         'npsb-proceed': () => { if (!Number(S.npsb.amount)) S.npsb.amount = '1000'; go('npsb-confirm'); },
         'npsb-submit': () => { S.npsb.note = ($('npsbNote').value || ''); S._npsbPin = null; startNpsb(); },   // the PIN isn't kept
         login: () => { S._login = null; home(); },
+        'first-pin-submit': () => { S._pin1 = S._pin2 = null; markPinSet(); home('Your PIN is set. Next time, log in with it.'); },
         profile: () => go('profile'),
+        notes: () => go('notes'),
+        'notes-read': () => { S.notes.forEach(n => { n.unread = false; }); render(); },
+        'note-open': el => { S.notes[Number(el.dataset.i)].unread = false; render(); },
         'change-pin': () => go('change-pin'),
-        'change-pin-submit': () => { S._cur = S._pin1 = S._pin2 = null; home('Your wallet PIN is changed.'); },
+        'change-pin-submit': () => {
+            S._cur = S._pin1 = S._pin2 = null;
+            notify('key-round', 'indigo', 'PIN changed', "Your wallet PIN was changed. If this wasn't you, reset your PIN now.");
+            home('Your wallet PIN is changed.');
+        },
         'add-beneficiary': () => { S.benForm = { bank: '', name: '', acct: '' }; S.benNote = ''; go('beneficiary'); },
         'beneficiary-save': () => {
             // Demo: no checks; empty fields fall back to sample values
@@ -1438,11 +1504,13 @@
             aria-valuemax="${OPEN_STEPS}" aria-valuenow="${v.progress}">${Array.from({ length: OPEN_STEPS }, (_, i) =>
                 `<span${i < v.progress ? ' class="on"' : ''}></span>`).join('')}</div>` : '';
         const header = v.homeHead
-            ? `<header class="hd hd-home"><div class="inner">
-                <button type="button" class="home-back" data-act="exit" aria-label="Back">${icon('arrow-left')}</button>
-                <div class="powered-by"><span>Powered by</span>${cbWord}</div>
-                <button type="button" class="home-avatar" data-act="profile" aria-label="Profile, ${esc(S.merchant.store)}, 2 notifications">${esc(initials(S.merchant.store))}
-                    <span class="badge" aria-hidden="true">2</span></button></div></header>`
+            ? `<header class="hd"><div class="inner">
+                <span class="hd-logo">${logo}</span><h1>${esc(v.title)}</h1>
+                <div class="home-right">
+                    <button type="button" class="home-bell" data-act="notes" aria-label="Notifications${unreadCount() ? ', ' + unreadCount() + ' unread' : ''}">
+                        ${icon('bell')}${unreadCount() ? `<span class="badge" aria-hidden="true">${unreadCount()}</span>` : ''}</button>
+                    <button type="button" class="home-avatar" data-act="profile" aria-label="Profile, ${esc(S.merchant.store)}">${esc(initials(S.merchant.store))}</button>
+                </div></div></header>`
             : `<header class="hd"><div class="inner">${left}<h1>${esc(v.title)}</h1>${right}</div>${steps}</header>`;
         const tab = (name, ic, label) => `<button type="button" class="bn-item${v.nav === name ? ' on' : ''}" data-act="tab-${name}"
             ${v.nav === name ? 'aria-current="page"' : ''}><span class="bn-ic">${ic}</span>${label}</button>`;
@@ -1466,7 +1534,7 @@
         }
         if (view() === 'open-nid-review' && S.open.ocr === 'idle') readNid();
         if (view() === 'home') wirePromo();
-        if (['pin-setup', 'open-pin', 'change-pin'].includes(view())) {
+        if (['pin-setup', 'open-pin', 'change-pin', 'first-pin'].includes(view())) {
             S._pin1 = wirePin($('pin1'), val => { if (val.length === 5) S._pin2.focus(); });
             S._pin2 = wirePin($('pin2'), () => {});
             if (view() === 'change-pin') {
