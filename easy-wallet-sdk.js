@@ -688,6 +688,7 @@
     const receiverFor = n => receiverBox(n.name || n.bank,
         (n.name ? n.bank + ' · ' : '') + (n.fromBen ? '••••' + last2(n.acct) : n.acct), n.type);
     const fmtAmt = v => v ? Number(v).toLocaleString('en-IN') : '';
+    const amtWidth = shown => (Math.max(1, shown.length) + 0.3) + 'ch';   // room for the digits (or the "0" placeholder)
     const receiverBox = (title, sub, type) => `<div class="rcv">${bankLogo(type)}<div class="rcv-text">${title ? `<b>${esc(title)}</b>` : ''}
         <span class="${title ? '' : 'strong'}">${esc(sub)}</span></div></div>`;
 
@@ -758,8 +759,8 @@
                 <div class="card amt-card">
                     <div class="amt-pick">
                         <label class="amt-label" for="amount">Enter amount</label>
-                        <div class="amt-big"><span>৳</span><input id="amount" inputmode="numeric" autocomplete="off" placeholder="0"
-                            style="width:${Math.max(1, fmtAmt(n.amount).length)}ch" value="${esc(fmtAmt(n.amount))}"></div>
+                        <div class="amt-big${n.amount ? '' : ' is-empty'}"><span>৳</span><input id="amount" inputmode="numeric" autocomplete="off" placeholder="0"
+                            style="width:${amtWidth(fmtAmt(n.amount))}" value="${esc(fmtAmt(n.amount))}"></div>
                         <div class="achips">${[1000, 2000, 5000, 10000].map(v =>
                             `<button type="button" class="chip${String(v) === n.amount ? ' on' : ''}" data-act="chip" data-v="${v}">৳${Number(v).toLocaleString('en-IN')}</button>`).join('')}</div>
                     </div>
@@ -1475,7 +1476,8 @@
         const v = amtModel().amount;
         if (view() === 'npsb-amount') {
             input.value = fmtAmt(v);
-            input.style.width = Math.max(1, input.value.length) + 'ch';
+            input.style.width = amtWidth(input.value);
+            input.parentElement.classList.toggle('is-empty', !v);
             const t = $('npsbTotal'); if (t) t.textContent = tk((Number(v) || 0) + NPSB_CHARGE);
         } else input.value = v;
     }

@@ -1048,3 +1048,6 @@ select.input:invalid, select.input option[disabled] { color: var(--ew-subtle); }
 .amt-meta b { font-weight: 600; color: var(--ew-heading); font-variant-numeric: tabular-nums; }
 .amt-meta .total span { color: var(--ew-heading); font-weight: 600; }
 .amt-meta .total b { font-size: 15px; font-weight: 700; }
+/* Amount field: no browser padding (it clipped the "0"); ৳ goes grey with the placeholder while empty */
+.amt-card .amt-big input { padding: 0; }
+.amt-big.is-empty span { color: #cbd5e1; }
